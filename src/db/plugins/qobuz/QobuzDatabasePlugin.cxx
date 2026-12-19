@@ -607,22 +607,38 @@ QobuzDatabase::FindAlbums(const QobuzQuery &query) const
 			!query.album->Match(i.title.c_str());
 	};
 
+	if (!query.album_id.empty()) {
+		std::vector<QobuzAlbum> albums;
+		albums.emplace_back(catalog.GetAlbum(query.album_id));
+		std::erase_if(albums, no_match);
+		return albums;
+	}
+
+	const auto find_releases = [this, &query, &no_match](const QobuzArtist &artist){
+		auto albums = GetAllAlbums(artist);
+		std::erase_if(albums, no_match);
+
+		if (albums.empty() && query.album != nullptr) {
+			/* maybe it is one of the other kinds of
+			   releases */
+			for (const auto &i : artist_directories) {
+				albums = catalog.GetArtistReleases(artist.id, i.second);
+				std::erase_if(albums, no_match);
+				if (!albums.empty())
+					break;
+			}
+		}
+
+		return albums;
+	};
+
+	if (!query.artist_id.empty())
+		/* the name is not needed (and not known) */
+		return find_releases(QobuzArtist{std::string{query.artist_id}, {}});
+
 	if (query.artist != nullptr) {
 		for (const auto &artist : FindArtist(*query.artist)) {
-			auto albums = GetAllAlbums(artist);
-			std::erase_if(albums, no_match);
-
-			if (albums.empty() && query.album != nullptr) {
-				/* maybe it is one of the other kinds
-				   of releases */
-				for (const auto &i : artist_directories) {
-					albums = catalog.GetArtistReleases(artist.id, i.second);
-					std::erase_if(albums, no_match);
-					if (!albums.empty())
-						break;
-				}
-			}
-
+			auto albums = find_releases(artist);
 			if (!albums.empty())
 				return albums;
 		}
@@ -651,9 +667,18 @@ QobuzDatabase::Search(const SongFilter &filter, SongSink &sink) const
 {
 	const QobuzQuery query{filter};
 
+	if (query.impossible)
+		return;
+
 	if (!query.track_id.empty()) {
 		const auto track = catalog.GetTrack(query.track_id);
 		sink.Add({&track, 1});
+		return;
+	}
+
+	if (!query.album_id.empty() || !query.artist_id.empty()) {
+		/* Qobuz's search knows no ids, but the albums do */
+		sink.Add(GetAlbumTracks(FindAlbums(query)));
 		return;
 	}
 
@@ -778,7 +803,23 @@ IsAlbumTag(TagType type) noexcept
 {
 	return IsArtistTag(type) || type == TAG_ALBUM ||
 		type == TAG_ALBUM_SORT || type == TAG_DATE ||
-		type == TAG_COMMENT;
+		type == TAG_COMMENT ||
+		type == TAG_QOBUZ_ALBUMID || type == TAG_QOBUZ_ARTISTID ||
+		/* nothing from Qobuz has these, and knowing that
+		   needs no tracks either; clients which combine
+		   Qobuz with Tidal group by them */
+		type == TAG_TIDAL_ALBUMID || type == TAG_TIDAL_ARTISTID;
+}
+
+/**
+ * May all values of this tag be listed from the user's favorite
+ * artists, without their albums?
+ */
+static constexpr bool
+IsArtistListTag(TagType type) noexcept
+{
+	return IsArtistTag(type) || type == TAG_QOBUZ_ARTISTID ||
+		type == TAG_TIDAL_ARTISTID;
 }
 
 [[gnu::pure]]
@@ -792,8 +833,12 @@ IsAlbumFilter(const SongFilter &filter) noexcept
 	});
 }
 
+/**
+ * @param artist_id the artist whose albums were asked for (if any);
+ * an album may be listed for an artist who is not its main artist
+ */
 static Tag
-MakeAlbumTag(const QobuzAlbum &album) noexcept
+MakeAlbumTag(const QobuzAlbum &album, std::string_view artist_id={}) noexcept
 {
 	TagBuilder b;
 	b.AddItem(TAG_ARTIST, album.artist.name);
@@ -802,8 +847,14 @@ MakeAlbumTag(const QobuzAlbum &album) noexcept
 	if (!album.date.empty())
 		b.AddItem(TAG_DATE, album.date);
 
+	/* like MakeTrackTag(), ignore "metadata_to_use" */
 	b.AddItemUnchecked(TAG_COMMENT,
 			   album.hires ? "QOBUZ HI-RES"sv : "QOBUZ"sv);
+	b.AddItemUnchecked(TAG_QOBUZ_ALBUMID, album.id);
+	if (!album.artist.id.empty())
+		b.AddItemUnchecked(TAG_QOBUZ_ARTISTID, album.artist.id);
+	if (!artist_id.empty() && artist_id != album.artist.id)
+		b.AddItemUnchecked(TAG_QOBUZ_ARTISTID, artist_id);
 
 	return b.Commit();
 }
@@ -832,6 +883,9 @@ QobuzDatabase::DoCollectUniqueTags(const DatabaseSelection &selection,
 	const auto *const filter = selection.filter;
 	const bool filtered = filter != nullptr && !filter->IsEmpty();
 
+	if (filtered && QobuzQuery{*filter}.impossible)
+		return {};
+
 	if (!selection.uri.empty() ||
 	    !std::all_of(tag_types.begin(), tag_types.end(), IsAlbumTag) ||
 	    (filtered && !IsAlbumFilter(*filter)))
@@ -841,11 +895,15 @@ QobuzDatabase::DoCollectUniqueTags(const DatabaseSelection &selection,
 
 	RecursiveMap<std::string> result;
 	std::vector<QobuzAlbum> albums;
+	std::string_view artist_id;
 
 	if (filtered) {
 		const QobuzQuery query{*filter};
+		artist_id = query.artist_id;
 
-		if (!query.text.empty())
+		if (!query.album_id.empty() || !query.artist_id.empty())
+			albums = FindAlbums(query);
+		else if (!query.text.empty())
 			albums = query.artist != nullptr || query.album != nullptr
 				? FindAlbums(query)
 				: catalog.SearchAlbums(query.text);
@@ -854,16 +912,17 @@ QobuzDatabase::DoCollectUniqueTags(const DatabaseSelection &selection,
 	} else {
 		albums = catalog.GetFavoriteAlbums();
 
-		if (std::all_of(tag_types.begin(), tag_types.end(), IsArtistTag))
+		if (std::all_of(tag_types.begin(), tag_types.end(), IsArtistListTag))
 			for (const auto &i : catalog.GetFavoriteArtists()) {
 				TagBuilder b;
 				b.AddItem(TAG_ARTIST, i.name);
+				b.AddItemUnchecked(TAG_QOBUZ_ARTISTID, i.id);
 				::CollectUniqueTags(result, b.Commit(), tag_types);
 			}
 	}
 
 	for (const auto &i : albums) {
-		const auto tag = MakeAlbumTag(i);
+		const auto tag = MakeAlbumTag(i, artist_id);
 		if (MatchQobuzSong(filter, LightSong{"", tag}))
 			::CollectUniqueTags(result, tag, tag_types);
 	}

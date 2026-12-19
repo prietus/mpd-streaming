@@ -168,6 +168,108 @@ TEST_F(QobuzDatabase, Query)
 	}
 }
 
+TEST_F(QobuzDatabase, IdQuery)
+{
+	{
+		const auto f = ParseFilter({"((QOBUZ_ALBUMID == \"y5ze2lnjhm3ze\") AND (title contains \"B\"))"});
+		const QobuzQuery q{f};
+		EXPECT_EQ(q.album_id, "y5ze2lnjhm3ze"sv);
+		EXPECT_TRUE(q.artist_id.empty());
+		EXPECT_FALSE(q.impossible);
+		/* the id is not a text to search for */
+		EXPECT_EQ(q.text, "B");
+	}
+
+	{
+		const auto f = ParseFilter({"qobuz_artistid", "45", "album", "X"});
+		const QobuzQuery q{f};
+		EXPECT_EQ(q.artist_id, "45"sv);
+		EXPECT_TRUE(q.album_id.empty());
+		ASSERT_NE(q.album, nullptr);
+		EXPECT_FALSE(q.has_title);
+	}
+
+	{
+		/* only a complete id can be looked up */
+		const auto f = ParseFilter({"qobuz_albumid", "12"}, true);
+		const QobuzQuery q{f};
+		EXPECT_TRUE(q.album_id.empty());
+		EXPECT_FALSE(q.impossible);
+		EXPECT_TRUE(q.text.empty());
+	}
+
+	{
+		/* songs without an id are not from Qobuz */
+		const auto f = ParseFilter({"((QOBUZ_ALBUMID == \"\") AND (album == \"X\"))"});
+		EXPECT_TRUE(QobuzQuery{f}.impossible);
+	}
+
+	{
+		const auto f = ParseFilter({"(QOBUZ_ALBUMID != \"\")"});
+		const QobuzQuery q{f};
+		EXPECT_FALSE(q.impossible);
+		EXPECT_TRUE(q.album_id.empty());
+	}
+
+	{
+		/* this can not be a part of a request to Qobuz */
+		const auto f = ParseFilter({"qobuz_albumid", "../x"});
+		EXPECT_TRUE(QobuzQuery{f}.impossible);
+	}
+
+	/* songs with an id of Tidal are not from Qobuz, but those
+	   without one may be */
+	{
+		const auto f = ParseFilter({"((TIDAL_ALBUMID == \"123\") AND (album == \"X\"))"});
+		EXPECT_TRUE(QobuzQuery{f}.impossible);
+	}
+
+	{
+		const auto f = ParseFilter({"(TIDAL_ARTISTID != \"\")"});
+		EXPECT_TRUE(QobuzQuery{f}.impossible);
+	}
+
+	{
+		const auto f = ParseFilter({"((TIDAL_ALBUMID == \"\") AND (album == \"X\"))"});
+		const QobuzQuery q{f};
+		EXPECT_FALSE(q.impossible);
+		EXPECT_EQ(q.text, "X");
+	}
+
+	{
+		const auto f = ParseFilter({"(TIDAL_ALBUMID != \"123\")"});
+		EXPECT_FALSE(QobuzQuery{f}.impossible);
+	}
+
+	{
+		TagBuilder b;
+		b.AddItem(TAG_TITLE, "T");
+		b.AddItemUnchecked(TAG_QOBUZ_ALBUMID, "a1b2");
+		b.AddItemUnchecked(TAG_QOBUZ_ARTISTID, "7");
+		const auto tag = b.Commit();
+		const LightSong song{"qobuz://track/1", tag};
+
+		const auto match = [&song](std::initializer_list<const char *> args,
+					   bool fold_case=false){
+			const auto f = ParseFilter(args, fold_case);
+			return MatchQobuzSong(&f, song);
+		};
+
+		EXPECT_TRUE(match({"qobuz_albumid", "a1b2"}));
+		EXPECT_FALSE(match({"qobuz_albumid", "a1"}));
+		EXPECT_TRUE(match({"qobuz_artistid", "7"}));
+		EXPECT_FALSE(match({"qobuz_artistid", "9"}));
+		EXPECT_FALSE(match({"(QOBUZ_ALBUMID == \"\")"}));
+		EXPECT_TRUE(match({"(QOBUZ_ALBUMID != \"\")"}));
+		EXPECT_TRUE(match({"(TIDAL_ALBUMID == \"\")"}));
+
+		/* the ids are not words of the song ("search any") */
+		EXPECT_FALSE(match({"any", "a1b2"}, true));
+		EXPECT_FALSE(match({"any", "t 7"}, true));
+		EXPECT_TRUE(match({"any", "t"}, true));
+	}
+}
+
 TEST_F(QobuzDatabase, Match)
 {
 	TagBuilder b;
@@ -235,6 +337,10 @@ TEST_F(QobuzDatabase, TrackTag)
 		EXPECT_EQ(GetTagValue(tag, TAG_TRACK), "1"sv);
 		EXPECT_EQ(GetTagValue(tag, TAG_DISC), "2"sv);
 		EXPECT_EQ(GetTagValue(tag, TAG_COMMENT), "QOBUZ HI-RES"sv);
+		/* the ids of the album and of its main artist (not of
+		   the performer), though these tags are disabled */
+		EXPECT_EQ(GetTagValue(tag, TAG_QOBUZ_ALBUMID), "5099749522428"sv);
+		EXPECT_EQ(GetTagValue(tag, TAG_QOBUZ_ARTISTID), "6760"sv);
 		EXPECT_EQ(GetTagValue(tag, TAG_WORK), ""sv);
 		EXPECT_EQ(tag.duration, SignedSongTime::FromS(547));
 	}
@@ -262,6 +368,8 @@ TEST_F(QobuzDatabase, TrackTag)
 		EXPECT_EQ(GetTagValue(tag, TAG_ALBUM), "Bach"sv);
 		EXPECT_EQ(GetTagValue(tag, TAG_DATE), "2001-02-03"sv);
 		EXPECT_EQ(GetTagValue(tag, TAG_COMMENT), "QOBUZ"sv);
+		EXPECT_EQ(GetTagValue(tag, TAG_QOBUZ_ALBUMID), "abc"sv);
+		EXPECT_EQ(GetTagValue(tag, TAG_QOBUZ_ARTISTID), "2"sv);
 	}
 
 	EXPECT_TRUE(QobuzJson::IsHires(release));
@@ -279,4 +387,5 @@ TEST_F(QobuzDatabase, TrackTag)
 	/* a tag without anything must not crash */
 	const auto empty = QobuzJson::MakeTrackTag(nlohmann::json::parse("{}"));
 	EXPECT_EQ(GetTagValue(empty, TAG_COMMENT), "QOBUZ"sv);
+	EXPECT_EQ(GetTagValue(empty, TAG_QOBUZ_ALBUMID), ""sv);
 }

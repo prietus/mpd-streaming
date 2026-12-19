@@ -179,6 +179,30 @@ TEST_F(TidalDatabase, QueryIds)
 		EXPECT_TRUE(TidalQuery{f}.impossible);
 	}
 
+	/* songs with an id of Qobuz are not from Tidal, but those
+	   without one may be */
+	{
+		const auto f = ParseFilter({"((QOBUZ_ALBUMID == \"abc\") AND (album == \"X\"))"});
+		EXPECT_TRUE(TidalQuery{f}.impossible);
+	}
+
+	{
+		const auto f = ParseFilter({"(QOBUZ_ARTISTID != \"\")"});
+		EXPECT_TRUE(TidalQuery{f}.impossible);
+	}
+
+	{
+		const auto f = ParseFilter({"((QOBUZ_ALBUMID == \"\") AND (album == \"X\"))"});
+		const TidalQuery q{f};
+		EXPECT_FALSE(q.impossible);
+		EXPECT_EQ(q.text, "X");
+	}
+
+	{
+		const auto f = ParseFilter({"(QOBUZ_ALBUMID != \"abc\")"});
+		EXPECT_FALSE(TidalQuery{f}.impossible);
+	}
+
 	{
 		const auto tag = MakeTag(TAG_TITLE, "T",
 					 TAG_TIDAL_ALBUMID, "123",

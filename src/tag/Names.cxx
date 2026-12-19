@@ -50,6 +50,10 @@ static constexpr struct tag_table tag_item_names_init[] = {
 	/* ids of the streaming service Tidal */
 	{"TIDAL_ALBUMID", TAG_TIDAL_ALBUMID},
 	{"TIDAL_ARTISTID", TAG_TIDAL_ARTISTID},
+
+	/* ids of the streaming service Qobuz */
+	{"QOBUZ_ALBUMID", TAG_QOBUZ_ALBUMID},
+	{"QOBUZ_ARTISTID", TAG_QOBUZ_ARTISTID},
 };
 
 /**

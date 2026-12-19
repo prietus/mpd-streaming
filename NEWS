@@ -15,6 +15,9 @@ ver 0.26 (not yet released)
   - tidal: add directories "Home" and "Mixes & Radio"
   - tidal: "tidalfavorite" can save mixes; add command "tidalid"
   - simple: add setting "tidal_directory" to combine local music with Tidal
+  - qobuz: new plugin to browse and search Qobuz
+  - qobuz: add tags "QOBUZ_ALBUMID" and "QOBUZ_ARTISTID"
+  - simple: add setting "qobuz_directory" to combine local music with Qobuz
 * decoder
   - adplug: support seeking
   - ffmpeg: support DSD output

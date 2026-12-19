@@ -366,6 +366,8 @@ The following tags are supported by :program:`MPD`:
 * **musicbrainz_workid**: the work id in the `MusicBrainz <https://picard.musicbrainz.org/docs/mappings/>`_ database.
 * **tidal_albumid**: the album id in the catalog of the streaming service Tidal (only for songs from the :ref:`Tidal database plugin <tidal_database>`).
 * **tidal_artistid**: the artist id in the catalog of the streaming service Tidal.
+* **qobuz_albumid**: the album id in the catalog of the streaming service Qobuz (only for songs from the :ref:`Qobuz plugins <qobuz_database>`).
+* **qobuz_artistid**: the id of the main artist of the album in the catalog of the streaming service Qobuz.
 
 There can be multiple values for some of these tags.  For
 example, :program:`MPD` may return multiple

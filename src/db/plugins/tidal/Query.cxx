@@ -90,6 +90,15 @@ TidalQuery::TidalQuery(const SongFilter &filter) noexcept
 			}
 
 			continue;
+		} else if (type == TAG_QOBUZ_ALBUMID ||
+			   type == TAG_QOBUZ_ARTISTID) {
+			/* only songs with an id of the other
+			   streaming service, and no song from Tidal
+			   has one */
+			if (!f.IsRegex() && f.IsNegated() == f.empty())
+				impossible = true;
+
+			continue;
 		}
 
 		if (!IsPositive(f))

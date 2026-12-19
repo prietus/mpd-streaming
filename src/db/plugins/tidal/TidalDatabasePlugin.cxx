@@ -1235,7 +1235,11 @@ IsAlbumTag(TagType type) noexcept
 	return IsArtistTag(type) || type == TAG_ALBUM ||
 		type == TAG_ALBUM_SORT || type == TAG_DATE ||
 		type == TAG_COMMENT ||
-		type == TAG_TIDAL_ALBUMID || type == TAG_TIDAL_ARTISTID;
+		type == TAG_TIDAL_ALBUMID || type == TAG_TIDAL_ARTISTID ||
+		/* nothing from Tidal has these, and knowing that
+		   needs no tracks either; clients which combine
+		   Tidal with Qobuz group by them */
+		type == TAG_QOBUZ_ALBUMID || type == TAG_QOBUZ_ARTISTID;
 }
 
 [[gnu::pure]]
@@ -1329,7 +1333,8 @@ TidalDatabase::DoCollectUniqueTags(const DatabaseSelection &selection,
 		albums = catalog.GetFavoriteAlbums();
 
 		if (std::all_of(tag_types.begin(), tag_types.end(), [](TagType type){
-			return IsArtistTag(type) || type == TAG_TIDAL_ARTISTID;
+			return IsArtistTag(type) || type == TAG_TIDAL_ARTISTID ||
+				type == TAG_QOBUZ_ARTISTID;
 		}))
 			for (const auto &i : catalog.GetFavoriteArtists()) {
 				TagBuilder b;

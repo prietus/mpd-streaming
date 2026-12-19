@@ -228,6 +228,19 @@ MakeTrackTag(const nlohmann::json &j, const nlohmann::json *album)
 	b.AddItemUnchecked(TAG_COMMENT,
 			   IsHires(j) ? "QOBUZ HI-RES"sv : "QOBUZ"sv);
 
+	/* the ids allow clients to find exactly this album (there may
+	   be several editions with the same title) and its main
+	   artist; like the comment, they are added even if these
+	   tags are disabled, because clients depend on them */
+	if (album != nullptr) {
+		if (const auto id = GetId(*album); !id.empty())
+			b.AddItemUnchecked(TAG_QOBUZ_ALBUMID, id);
+
+		if (const auto *main_artist = GetObject(*album, "artist"sv))
+			if (const auto id = GetId(*main_artist); !id.empty())
+				b.AddItemUnchecked(TAG_QOBUZ_ARTISTID, id);
+	}
+
 	return b.Commit();
 }
 

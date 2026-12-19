@@ -24,6 +24,24 @@ struct QobuzQuery {
 	std::string_view track_id;
 
 	/**
+	 * Find a specific album (tag "QOBUZ_ALBUMID").
+	 */
+	std::string_view album_id;
+
+	/**
+	 * Find the albums of a specific artist (tag "QOBUZ_ARTISTID").
+	 */
+	std::string_view artist_id;
+
+	/**
+	 * Is it known that nothing from Qobuz matches?  This is the
+	 * case if the filter asks for songs without a Qobuz id, which
+	 * is how clients ask for the songs which are not from Qobuz,
+	 * and if it asks for songs with a Tidal id.
+	 */
+	bool impossible = false;
+
+	/**
 	 * Match the exact artist name.
 	 */
 	const StringFilter *artist = nullptr;

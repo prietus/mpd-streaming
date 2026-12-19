@@ -259,6 +259,33 @@ it to distinguish them from other songs.  Whether a song is really
 played in that quality depends on the setting ``format_id`` of the
 input plugin and on the subscription.
 
+The tags ``qobuz_albumid`` and ``qobuz_artistid`` contain the ids
+which Qobuz has assigned to the album and to its main artist (the one
+in the tag ``albumartist``); they are not affected by
+:ref:`metadata_to_use <metadata_to_use>` either.  Clients can use them
+to tell apart several editions of an album with the same title, and to
+refer to exactly one of them:
+
+- ``find "(qobuz_albumid == 'ID')"`` finds the songs of one album, and
+  ``find "(qobuz_artistid == 'ID')"`` finds those on the albums of one
+  artist (but not on more than 100 of them).
+- ``list album "(qobuz_artistid == 'ID')" group date group
+  qobuz_albumid`` lists the albums of one artist, and ``list
+  qobuz_albumid`` lists the favorite albums of the user.  ``group
+  comment`` tells which of the albums are ``QOBUZ HI-RES``.
+- ``list albumartist group qobuz_artistid`` lists the favorite artists
+  of the user (and the artists of their favorite albums) with their
+  ids.
+- The ids are the ones of the directories :file:`Album/ID` and
+  :file:`Artist/ID`.
+- ``(qobuz_albumid == '')`` matches only songs which are not from
+  Qobuz (if ``qobuz_directory`` is used), and
+  ``(qobuz_albumid != '')`` matches only songs from Qobuz.  Neither
+  this plugin nor the :ref:`tidal plugin <tidal_database>` sends a
+  request for a filter which only songs of the other one can match, so
+  ``((tidal_albumid == '') AND (qobuz_albumid == ''))`` finds the
+  local music without waiting for Tidal or Qobuz.
+
 Nothing is stored on disk, but responses are cached in memory: those
 which depend on the user's account, Qobuz's lists and search results
 for 10 minutes, others for one day. The command ``update`` discards

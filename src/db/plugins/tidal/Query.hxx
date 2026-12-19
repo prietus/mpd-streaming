@@ -60,7 +60,8 @@ struct TidalQuery {
 	/**
 	 * Is it known that nothing from Tidal matches?  This is the
 	 * case if the filter asks for songs without a Tidal id, which
-	 * is how clients ask for local songs only.
+	 * is how clients ask for the songs which are not from Tidal,
+	 * and if it asks for songs with a Qobuz id.
 	 */
 	bool impossible = false;
 
