@@ -1,0 +1,6 @@
+mpd-streaming (0.26~git) unstable; urgency=medium
+
+  * Package built from the git repository; debian/rules replaces this
+    version by one which names the commit.
+
+ -- prietus <prietus@live.com>  Sun, 20 Dec 2026 00:00:00 +0100

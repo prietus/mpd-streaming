@@ -39,6 +39,16 @@ this in your case.
 The dependencies are listed in the
 [guide for Tidal](contrib/tidal/README.md#1-build).
 
+On Arch Linux, the AUR package `mpd-streaming-git` does this.  On
+Debian 13, build a package which replaces Debian's `mpd`:
+
+    sudo apt build-dep ./
+    dpkg-buildpackage -b -us -uc
+    sudo apt install ../mpd-streaming_*.deb
+
+It installs the two login scripts as `mpd-tidal-login` and
+`mpd-qobuz-login`; see [debian/README.Debian](debian/README.Debian).
+
 ## Log in
 
 Do this once for each service, before MPD is started, as the user who

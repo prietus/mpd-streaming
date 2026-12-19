@@ -1,0 +1,25 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: mpd-streaming
+Source: https://github.com/prietus/mpd-streaming
+
+Files: *
+Copyright: The Music Player Daemon Project and the authors named in the files
+License: GPL-2+
+Comment:
+ Some files have other licenses (BSD-2-Clause, ISC, LGPL-2.1); each
+ file names its own with an SPDX-License-Identifier line, and the texts
+ are in the directory LICENSES of the source.
+
+Files: debian/*
+Copyright: the maintainers of the package mpd in Debian
+           prietus
+License: GPL-2+
+
+License: GPL-2+
+ This program is free software; you can redistribute it and/or modify
+ it under the terms of the GNU General Public License as published by
+ the Free Software Foundation; either version 2 of the License, or
+ (at your option) any later version.
+ .
+ On Debian systems, the complete text of the GNU General Public License
+ version 2 can be found in /usr/share/common-licenses/GPL-2.

@@ -1,0 +1,80 @@
+#!/usr/bin/make -f
+#
+# Based on the packaging of mpd in Debian, by Florian Schlichting,
+# Geoffroy Youri Berret and others.
+
+include /usr/share/dpkg/pkg-info.mk
+
+# If this is a git clone, the version of the package is the version in
+# meson.build, the number of commits and the commit, like the Arch
+# package does it; otherwise, it is the one in debian/changelog.
+GIT_VERSION := $(shell git rev-parse --is-inside-work-tree >/dev/null 2>&1 && \
+	printf '%s~r%s.g%s' \
+		"$$(sed -n "s/^ *version: *'\([^']*\)'.*/\1/p" meson.build | head -n 1)" \
+		"$$(git rev-list --count HEAD)" \
+		"$$(git rev-parse --short=7 HEAD)")
+PKG_VERSION := $(or $(GIT_VERSION),$(DEB_VERSION))
+
+P := debian/mpd-streaming
+
+FEATURES := \
+	-Dtidal=enabled -Dqobuz=enabled \
+	-Dcurl=enabled -Dnlohmann_json=enabled -Dwebdav=enabled \
+	-Dnfs=enabled -Dsmbclient=enabled -Dcdio_paranoia=enabled \
+	-Dsystemd=enabled -Dsyslog=enabled -Dinotify=true \
+	-Dneighbor=true -Dupnp=pupnp -Dzeroconf=avahi \
+	-Ddatabase=true -Dsqlite=enabled -Dlibmpdclient=enabled \
+	-Dexpat=enabled -Dicu=enabled -Dpcre=enabled -Dcue=true \
+	-Dbzip2=enabled -Diso9660=enabled -Dzlib=enabled -Dzzip=enabled \
+	-Did3tag=enabled -Dchromaprint=enabled \
+	-Dffmpeg=enabled -Dflac=enabled -Dfaad=enabled -Dmad=enabled \
+	-Dmpg123=enabled -Dopus=enabled -Dvorbis=enabled -Dwavpack=enabled \
+	-Dmpcdec=enabled -Dsndfile=enabled -Dadplug=enabled \
+	-Dfluidsynth=enabled -Dgme=enabled -Dmikmod=enabled \
+	-Dmodplug=enabled -Dopenmpt=enabled -Dsidplay=enabled \
+	-Dwildmidi=enabled \
+	-Dsoxr=enabled -Dlibsamplerate=enabled \
+	-Dalsa=enabled -Dpipewire=enabled -Dpulse=enabled -Djack=enabled \
+	-Dao=enabled -Dopenal=enabled -Doss=enabled -Dsndio=enabled \
+	-Dfifo=true -Dpipe=true -Drecorder=true -Dhttpd=true \
+	-Dshout=enabled -Dsnapcast=true \
+	-Dlame=enabled -Dvorbisenc=enabled -Dwave_encoder=true \
+	-Ddocumentation=enabled \
+	-Daudiofile=disabled -Dtwolame=disabled -Dshine=disabled \
+	-Dtremor=disabled
+
+# io_uring is disabled like in the Arch package:
+# https://github.com/MusicPlayerDaemon/MPD/issues/2241
+FEATURES += -Dio_uring=disabled
+
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+	dh_auto_configure -- -Db_ndebug=true -Dtest=true $(FEATURES)
+
+execute_after_dh_auto_install:
+	install -Dm 644 debian/mpd.conf -t $(P)/usr/share/mpd-streaming/
+	install -Dm 644 doc/mpdconf.example -t $(P)/usr/share/doc/mpd/
+	install -Dm 755 contrib/tidal-login.py $(P)/usr/bin/mpd-tidal-login
+	install -Dm 755 contrib/qobuz-login.py $(P)/usr/bin/mpd-qobuz-login
+	install -Dm 644 contrib/tidal/README.md contrib/tidal/mpd.conf \
+		contrib/tidal/ncmpcpp.conf -t $(P)/usr/share/doc/mpd/tidal/
+	install -Dm 644 contrib/qobuz/README.md contrib/qobuz/mpd.conf \
+		-t $(P)/usr/share/doc/mpd/qobuz/
+
+override_dh_compress:
+	dh_compress -Xmpdconf.example -Xdoc/mpd/tidal -Xdoc/mpd/qobuz
+
+# like Debian's package: the user decides whether to run the system
+# service or the user service
+override_dh_installsystemd:
+	dh_installsystemd --no-enable --no-start
+
+override_dh_installsystemduser:
+	dh_installsystemduser --no-enable
+
+override_dh_gencontrol:
+	dh_gencontrol -- -v$(PKG_VERSION)

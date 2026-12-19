@@ -1,0 +1,88 @@
+Source: mpd-streaming
+Section: sound
+Priority: optional
+Maintainer: prietus <prietus@live.com>
+Build-Depends: debhelper-compat (= 13),
+               dh-sequence-installsysusers,
+               meson (>= 1.2),
+               libadplug-dev,
+               libao-dev,
+               libasound2-dev,
+               libavahi-client-dev,
+               libavcodec-dev,
+               libavfilter-dev,
+               libavformat-dev,
+               libbz2-dev,
+               libcdio-paranoia-dev,
+               libchromaprint-dev,
+               libcurl4-gnutls-dev,
+               libexpat1-dev,
+               libfaad-dev,
+               libflac-dev,
+               libfluidsynth-dev,
+               libfmt-dev,
+               libgme-dev,
+               libicu-dev,
+               libid3tag0-dev,
+               libiso9660-dev,
+               libjack-jackd2-dev,
+               libmad0-dev,
+               libmikmod-dev,
+               libmodplug-dev,
+               libmp3lame-dev,
+               libmpcdec-dev,
+               libmpdclient-dev,
+               libmpg123-dev,
+               libnfs-dev,
+               libogg-dev,
+               libopenal-dev,
+               libopenmpt-dev,
+               libopus-dev,
+               libpcre2-dev,
+               libpipewire-0.3-dev,
+               libpulse-dev,
+               libresid-builder-dev,
+               libsamplerate0-dev,
+               libshout-dev,
+               libsidplayfp-dev,
+               libsidutils-dev,
+               libsmbclient-dev,
+               libsndfile1-dev,
+               libsndio-dev,
+               libsoxr-dev,
+               libsqlite3-dev,
+               libsystemd-dev,
+               libupnp-dev,
+               libvorbis-dev,
+               libwavpack-dev,
+               libwildmidi-dev,
+               libzzip-dev,
+               nlohmann-json3-dev,
+               systemd-dev,
+# for the manual and the manual pages:
+               python3-sphinx,
+               python3-sphinx-rtd-theme,
+# for the tests:
+               libgtest-dev
+Standards-Version: 4.7.2
+Homepage: https://github.com/prietus/mpd-streaming
+Vcs-Browser: https://github.com/prietus/mpd-streaming
+Vcs-Git: https://github.com/prietus/mpd-streaming.git
+Rules-Requires-Root: no
+
+Package: mpd-streaming
+Architecture: linux-any
+Pre-Depends: ${misc:Pre-Depends}
+Depends: python3, ${misc:Depends}, ${shlibs:Depends}
+Suggests: avahi-daemon, mpd-client, python3-venv
+Provides: mpd (= ${binary:Version})
+Conflicts: mpd
+Replaces: mpd
+Description: Music Player Daemon with Tidal and Qobuz
+ A fork of the Music Player Daemon (MPD) which plays from the streaming
+ services Tidal and Qobuz, and shows their libraries to any MPD client,
+ alone or together with local music.
+ .
+ This package replaces the package "mpd".  It contains the scripts
+ mpd-tidal-login and mpd-qobuz-login, which create the session files
+ MPD needs; see /usr/share/doc/mpd-streaming/README.Debian

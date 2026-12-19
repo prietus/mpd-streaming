@@ -1,0 +1,5 @@
+d /run/mpd               0755 mpd audio -
+d /var/lib/mpd           0755 mpd audio -
+d /var/lib/mpd/playlists 0755 mpd audio -
+d /var/lib/mpd/music     0755 root root -
+d /var/log/mpd           0755 mpd audio -

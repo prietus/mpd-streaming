@@ -1,0 +1,57 @@
+mpd-streaming for Debian
+========================
+
+This package replaces Debian's package "mpd".  Like that one, it does
+not start anything by itself: enable either the system service (which
+reads /etc/mpd.conf and runs as the user "mpd")
+
+    sudo systemctl enable --now mpd
+
+or the service of your own user (which reads ~/.config/mpd/mpd.conf)
+
+    systemctl --user enable --now mpd
+
+Your /etc/mpd.conf is kept.  After this package has replaced "mpd", do
+not purge the remains of that package ("apt purge mpd"): that would
+delete /etc/mpd.conf, the user "mpd" and the database of the system
+service.
+
+Tidal and Qobuz
+---------------
+
+Log in once for each service, as the user who runs MPD, before MPD is
+started; then add the "input" blocks and the "database" block shown in
+/usr/share/doc/mpd/tidal/README.md and
+/usr/share/doc/mpd/qobuz/README.md to mpd.conf, and restart MPD.
+
+Qobuz needs nothing but Python:
+
+    mpd-qobuz-login ~/.config/mpd/qobuz.json
+
+On a machine without a browser, add "--paste": open the printed address
+in a browser on another computer, log in, and paste the address of the
+page where the browser ends up.
+
+Tidal needs the Python package "tidalapi", which Debian does not have.
+Install it into a virtual environment (package "python3-venv") and run
+the script with that environment's Python:
+
+    python3 -m venv ~/.local/share/mpd-tidal-login
+    ~/.local/share/mpd-tidal-login/bin/pip install tidalapi
+    ~/.local/share/mpd-tidal-login/bin/python /usr/bin/mpd-tidal-login \
+        --pkce ~/.config/mpd/tidal.json
+
+The session files give access to your accounts: do not share them.
+
+Building the package
+--------------------
+
+    sudo apt install git
+    git clone https://github.com/prietus/mpd-streaming.git
+    cd mpd-streaming
+    sudo apt build-dep ./
+    dpkg-buildpackage -b -us -uc
+    sudo apt install ../mpd-streaming_*.deb
+
+Do not clone with "--depth": the version of the package contains the
+number of commits.

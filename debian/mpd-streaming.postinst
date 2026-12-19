@@ -1,0 +1,11 @@
+#!/bin/sh
+
+set -e
+
+# /etc/mpd.conf is not a conffile of this package, because the one of
+# Debian's package "mpd" must survive when this package replaces it.
+if [ "$1" = "configure" ] && [ ! -e /etc/mpd.conf ]; then
+	install -m 644 /usr/share/mpd-streaming/mpd.conf /etc/mpd.conf
+fi
+
+#DEBHELPER#
