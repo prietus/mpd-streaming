@@ -21,6 +21,12 @@
 
 #include <gme/gme.h>
 
+#ifdef byte
+/* libgme 0.6.3 installs an internal header which defines this macro,
+   which breaks std::byte */
+#undef byte
+#endif
+
 #include <fmt/format.h>
 
 #include <cassert>
