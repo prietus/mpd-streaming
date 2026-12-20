@@ -1155,6 +1155,82 @@ remote playlists (absolute URI with a supported scheme).
 
     Other directories (e.g. lists of albums) are not found.
 
+.. _command_qobuzinfo:
+
+:command:`qobuzinfo {TYPE} {ID}`
+    Tells what Qobuz knows about an album, an artist or a track
+    (only available with the :ref:`Qobuz database plugin
+    <qobuz_database>`).  ``TYPE`` is ``album``, ``artist`` or
+    ``track``, and ``ID`` is the id which Qobuz has assigned to it
+    (see the tags ``qobuz_albumid`` and ``qobuz_artistid``); a track
+    may also be given as its URI (``qobuz://track/ID``).  Example::
+
+     qobuzinfo album 0886444350747
+     title: Kind of Blue (Mono) (Mono Version)
+     artist: Miles Davis
+     QOBUZ_ARTISTID: 6760
+     label: Columbia/Legacy
+     genre: Jazz
+     date: 1959-08-17
+     type: album
+     tracks: 5
+     discs: 1
+     duration: 2729
+     audio: 96000:24:2
+     upc: 0886444350747
+     copyright: Originally released 1959.
+     award: Qobuzissime
+     booklet: https://static.qobuz.com/goodies/06/000071160.pdf
+     language: en
+     description: The first paragraph of the review.
+     description: The second paragraph.
+     OK
+
+    Lines whose value is unknown are omitted, and clients must ignore
+    lines they do not know.  All texts are plain text (without the
+    markup of Qobuz).
+
+    An album has these lines:
+
+    - ``title``, ``composer``, ``label``, ``genre``, ``date``
+    - ``artist``: one of the main artists, followed by its
+      ``QOBUZ_ARTISTID``; may be repeated
+    - ``type``: the kind of release as Qobuz calls it, e.g. ``album``
+      or ``boxset``
+    - ``tracks``, ``discs``: their numbers
+    - ``duration``: of the whole album, in seconds
+    - ``audio``: the best quality in which Qobuz offers it, in the
+      form ``samplerate:bits:channels``
+    - ``upc``: the bar code
+    - ``copyright``
+    - ``award``: the name of a distinction; may be repeated
+    - ``booklet``: the address of a PDF file; may be repeated
+    - ``language``: the language of the following text (e.g.
+      ``en``); it depends on the country of the Qobuz account
+    - ``description``: one paragraph of the review; may be repeated
+
+    An artist has these lines:
+
+    - ``name``
+    - ``albums``: the number of releases
+    - ``image``: the address of a picture
+    - ``language``: the language of the biography
+    - ``source``: where the biography comes from
+    - ``biography``: one paragraph; may be repeated
+    - ``similar``: the name of a similar artist, followed by its
+      ``QOBUZ_ARTISTID``; may be repeated
+
+    A track has these lines:
+
+    - ``title``, ``artist``, ``composer``, ``work``
+    - ``QOBUZ_ALBUMID``: the id of its album
+    - ``audio``: the best quality, like for an album
+    - ``isrc``: the International Standard Recording Code
+    - ``copyright``
+    - ``performer``: the name of somebody who has contributed to the
+      recording, followed by one ``role`` line for each task (e.g.
+      ``Trumpet``, ``Producer``); may be repeated
+
 The music database
 ==================
 

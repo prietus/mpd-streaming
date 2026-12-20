@@ -46,6 +46,7 @@ if enable_qobuz
     'qobuz/Cache.cxx',
     'qobuz/Catalog.cxx',
     'qobuz/Fetch.cxx',
+    'qobuz/Info.cxx',
     'qobuz/Names.cxx',
     'qobuz/PendingFetch.cxx',
     'qobuz/Query.cxx',

@@ -1009,3 +1009,15 @@ ReadQobuzCover(std::string_view uri)
 {
 	return global_qobuz_database->GetCatalog().GetCover(ParseQobuzTrackUri(uri));
 }
+
+bool
+IsQobuzDatabaseEnabled() noexcept
+{
+	return global_qobuz_database != nullptr;
+}
+
+QobuzInfo
+ReadQobuzInfo(QobuzInfoType type, std::string_view id)
+{
+	return global_qobuz_database->GetCatalog().GetInfo(type, id);
+}

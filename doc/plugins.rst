@@ -289,6 +289,10 @@ refer to exactly one of them:
   ``((tidal_albumid == '') AND (qobuz_albumid == ''))`` finds the
   local music without waiting for Tidal or Qobuz.
 
+The command :ref:`qobuzinfo <command_qobuzinfo>` tells what else Qobuz
+knows about an album (e.g. its review, awards and booklet), an artist
+(the biography and similar artists) or a track (who has played what).
+
 Nothing is stored on disk, but responses are cached in memory: those
 which depend on the user's account, Qobuz's lists and search results
 for 10 minutes, others for one day. The command ``update`` discards

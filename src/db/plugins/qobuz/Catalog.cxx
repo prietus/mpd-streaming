@@ -21,6 +21,7 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cassert>
 #include <cstdint>
 #include <stdexcept>
@@ -74,6 +75,11 @@ static constexpr std::size_t MAX_ARTIST_RELEASES = 500;
 static constexpr std::size_t SEARCH_TRACKS = 100;
 static constexpr std::size_t SEARCH_ALBUMS = 50;
 static constexpr std::size_t SEARCH_ARTISTS = 20;
+
+/**
+ * The number of similar artists to ask for.
+ */
+static constexpr std::size_t SIMILAR_ARTISTS = 20;
 
 static constexpr std::size_t MAX_CACHE_SIZE = 64_MiB;
 static constexpr std::size_t MAX_IMAGE_CACHE_SIZE = 32_MiB;
@@ -655,6 +661,41 @@ QobuzCatalog::SearchArtists(std::string_view text)
 	return ParseArtists(GetItems(Load(MakeSearchPath("artist/search"sv, text,
 							 SEARCH_ARTISTS)),
 				     "artists"sv));
+}
+
+QobuzInfo
+QobuzCatalog::GetInfo(QobuzInfoType type, std::string_view id)
+{
+	CheckId(id);
+
+	switch (type) {
+	case QobuzInfoType::ALBUM:
+		/* the same request as GetAlbumTracks(), because its
+		   response is probably in the cache */
+		return ParseQobuzAlbumInfo(Load(MakeAlbumPath(id)));
+
+	case QobuzInfoType::ARTIST:
+		{
+			const std::array paths{
+				fmt::format("artist/get?artist_id={}"sv, id),
+				fmt::format("artist/getSimilarArtists?artist_id={}&limit={}&offset=0"sv,
+					    id, SIMILAR_ARTISTS),
+			};
+
+			const auto responses = Load(paths);
+			if (responses.front().is_null())
+				throw std::runtime_error{"Failed to load the artist from Qobuz"};
+
+			return ParseQobuzArtistInfo(responses.front(),
+						    responses.back());
+		}
+
+	case QobuzInfoType::TRACK:
+		/* the same request as GetCover() */
+		return ParseQobuzTrackInfo(Load(fmt::format("track/get?track_id={}"sv, id)));
+	}
+
+	return {};
 }
 
 std::string_view

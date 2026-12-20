@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "Info.hxx"
+
 #include <string_view>
 
 /**
@@ -32,3 +34,17 @@ IsQobuzTrack(std::string_view uri) noexcept;
  */
 std::string_view
 ReadQobuzCover(std::string_view uri);
+
+/**
+ * Is the "qobuz" database enabled?
+ */
+[[gnu::pure]]
+bool
+IsQobuzDatabaseEnabled() noexcept;
+
+/**
+ * Returns what Qobuz knows about an album, an artist or a track.
+ * May be called only if IsQobuzDatabaseEnabled().
+ */
+QobuzInfo
+ReadQobuzInfo(QobuzInfoType type, std::string_view id);

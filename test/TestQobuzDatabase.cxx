@@ -3,6 +3,7 @@
 
 #include "db/plugins/qobuz/Catalog.hxx"
 #include "db/plugins/qobuz/Fetch.hxx"
+#include "db/plugins/qobuz/Info.hxx"
 #include "db/plugins/qobuz/Names.hxx"
 #include "db/plugins/qobuz/Query.hxx"
 #include "input/plugins/QobuzJson.hxx"
@@ -388,4 +389,230 @@ TEST_F(QobuzDatabase, TrackTag)
 	const auto empty = QobuzJson::MakeTrackTag(nlohmann::json::parse("{}"));
 	EXPECT_EQ(GetTagValue(empty, TAG_COMMENT), "QOBUZ"sv);
 	EXPECT_EQ(GetTagValue(empty, TAG_QOBUZ_ALBUMID), ""sv);
+}
+
+TEST_F(QobuzDatabase, HtmlToText)
+{
+	using Paragraphs = std::vector<std::string>;
+
+	EXPECT_EQ(QobuzHtmlToText(""sv), Paragraphs{});
+	EXPECT_EQ(QobuzHtmlToText(" \n<br />\r\n<p></p> "sv), Paragraphs{});
+	EXPECT_EQ(QobuzHtmlToText("plain text"sv), Paragraphs{"plain text"});
+
+	/* inline markup is dropped, and so is the white space around
+	   a paragraph */
+	EXPECT_EQ(QobuzHtmlToText("A <em>great</em>  album.\t "sv),
+		  Paragraphs{"A great album."});
+	EXPECT_EQ(QobuzHtmlToText("<p style=\"text-align: justify;\">One.</p><P>Two.<br />Three.</p>"sv),
+		  (Paragraphs{"One.", "Two.", "Three."}));
+
+	/* plain text with one paragraph per line */
+	EXPECT_EQ(QobuzHtmlToText("One.\r\n\r\nTwo.\n<br />&copy  TiVo"sv),
+		  (Paragraphs{"One.", "Two.", "\xc2\xa9 TiVo"}));
+
+	/* character references, with and without semicolon */
+	EXPECT_EQ(QobuzHtmlToText("R&amp;B &lt;live&gt; &quot;x&quot;&nbsp;&#233;&#xE9;&#x20AC;"sv),
+		  Paragraphs{"R&B <live> \"x\" \xc3\xa9\xc3\xa9\xe2\x82\xac"});
+	EXPECT_EQ(QobuzHtmlToText("a\xc2\xa0" "b&#10;c&#0;&#xD800;"sv),
+		  Paragraphs{"a b c&#0;&#xD800;"});
+
+	/* neither tags nor character references */
+	EXPECT_EQ(QobuzHtmlToText("AT&T, Simon &copyright; 1 < 2 > 0, a <b"sv),
+		  Paragraphs{"AT&T, Simon &copyright; 1 < 2 > 0, a <b"});
+	EXPECT_EQ(QobuzHtmlToText("x<!-- hidden -->y</unknown>z"sv),
+		  Paragraphs{"xyz"});
+}
+
+[[gnu::pure]]
+static std::string
+ToString(const QobuzInfo &info)
+{
+	std::string result;
+	for (const auto &[name, value] : info) {
+		result += name;
+		result += ": ";
+		result += value;
+		result += '\n';
+	}
+
+	return result;
+}
+
+TEST_F(QobuzDatabase, AlbumInfo)
+{
+	const auto album = nlohmann::json::parse(R"json({
+		"id": "0886444350747",
+		"title": "Kind of Blue (Mono)", "version": "Mono Version",
+		"artist": {"id": 6760, "name": "Miles Davis"},
+		"artists": [
+			{"id": 6760, "name": "Miles Davis", "roles": ["main-artist"]},
+			{"id": 7, "name": "Somebody", "roles": ["featured-artist"]}
+		],
+		"composer": {"id": 6760, "name": "Miles Davis"},
+		"label": {"id": 10106072, "name": "Columbia/Legacy"},
+		"genre": {"id": 80, "name": "Jazz"},
+		"release_date_original": "1959-08-17",
+		"release_type": "album",
+		"tracks_count": 5, "media_count": 1, "duration": 2729,
+		"maximum_bit_depth": 24, "maximum_sampling_rate": 96,
+		"maximum_channel_count": 2,
+		"upc": "0886444350747",
+		"copyright": "Originally released 1959.\r\nAll rights reserved",
+		"awards": [
+			{"name": "Qobuzissime", "award_id": "88"},
+			{"name": ""},
+			"malformed"
+		],
+		"goodies": [
+			{"name": "Livret", "url": "https://static.qobuz.com/goodies/06/000071160.pdf"},
+			{"name": "Video", "url": "https://static.qobuz.com/goodies/06/1.mp4"},
+			{"name": "Evil", "url": "javascript:alert(1).pdf"}
+		],
+		"description": "The <em>best</em> album.<br />\u00a9 Qobuz",
+		"description_language": "en"
+	})json");
+
+	EXPECT_EQ(ToString(ParseQobuzAlbumInfo(album)),
+		  "title: Kind of Blue (Mono) (Mono Version)\n"
+		  "artist: Miles Davis\n"
+		  "QOBUZ_ARTISTID: 6760\n"
+		  "composer: Miles Davis\n"
+		  "label: Columbia/Legacy\n"
+		  "genre: Jazz\n"
+		  "date: 1959-08-17\n"
+		  "type: album\n"
+		  "tracks: 5\n"
+		  "discs: 1\n"
+		  "duration: 2729\n"
+		  "audio: 96000:24:2\n"
+		  "upc: 0886444350747\n"
+		  "copyright: Originally released 1959.  All rights reserved\n"
+		  "award: Qobuzissime\n"
+		  "booklet: https://static.qobuz.com/goodies/06/000071160.pdf\n"
+		  "language: en\n"
+		  "description: The best album.\n"
+		  "description: \xc2\xa9 Qobuz\n");
+
+	/* two main artists, CD quality, nothing else */
+	const auto classical = nlohmann::json::parse(R"json({
+		"title": "9 Symphonies",
+		"artist": {"id": 1, "name": "Various"},
+		"artists": [
+			{"id": 56836, "name": "Berliner Philharmoniker", "roles": ["main-artist", "orchestra"]},
+			{"id": 24128, "name": "Herbert von Karajan", "roles": ["main-artist", "conductor"]}
+		],
+		"maximum_bit_depth": 16, "maximum_sampling_rate": 44.1,
+		"maximum_channel_count": 2,
+		"description": null, "description_language": "en",
+		"awards": null, "goodies": []
+	})json");
+
+	EXPECT_EQ(ToString(ParseQobuzAlbumInfo(classical)),
+		  "title: 9 Symphonies\n"
+		  "artist: Berliner Philharmoniker\n"
+		  "QOBUZ_ARTISTID: 56836\n"
+		  "artist: Herbert von Karajan\n"
+		  "QOBUZ_ARTISTID: 24128\n"
+		  "audio: 44100:16:2\n");
+
+	/* without the list of artists, there is the main one */
+	EXPECT_EQ(ToString(ParseQobuzAlbumInfo(nlohmann::json::parse(R"json({
+		"artist": {"id": 2, "name": {"display": "Glenn Gould"}}
+	})json"))),
+		  "artist: Glenn Gould\n"
+		  "QOBUZ_ARTISTID: 2\n");
+
+	EXPECT_TRUE(ParseQobuzAlbumInfo(nlohmann::json::parse("{}")).empty());
+}
+
+TEST_F(QobuzDatabase, ArtistInfo)
+{
+	const auto artist = nlohmann::json::parse(R"json({
+		"id": 6760, "name": "Miles Davis", "albums_count": 5902,
+		"image": {
+			"small": "https://static.qobuz.com/images/artists/covers/small/33.jpg",
+			"large": "https://static.qobuz.com/images/artists/covers/large/33.jpg"
+		},
+		"biography": {
+			"summary": "Short.",
+			"content": "A long career.\n<br />&copy  TiVo",
+			"source": "Rovi", "language": "es"
+		}
+	})json");
+	const auto similar = nlohmann::json::parse(R"json({
+		"artists": {
+			"total": 74,
+			"items": [
+				{"id": 35032, "name": "Sonny Rollins"},
+				{"id": 1, "name": ""},
+				{"name": "No id"},
+				{"id": 44, "name": {"display": "John Coltrane"}}
+			]
+		}
+	})json");
+
+	EXPECT_EQ(ToString(ParseQobuzArtistInfo(artist, similar)),
+		  "name: Miles Davis\n"
+		  "albums: 5902\n"
+		  "image: https://static.qobuz.com/images/artists/covers/large/33.jpg\n"
+		  "language: es\n"
+		  "source: Rovi\n"
+		  "biography: A long career.\n"
+		  "biography: \xc2\xa9 TiVo\n"
+		  "similar: Sonny Rollins\n"
+		  "QOBUZ_ARTISTID: 35032\n"
+		  "similar: John Coltrane\n"
+		  "QOBUZ_ARTISTID: 44\n");
+
+	/* no biography, and the other request has failed */
+	EXPECT_EQ(ToString(ParseQobuzArtistInfo(nlohmann::json::parse(R"json({
+		"name": {"display": "Nobody"}, "image": null,
+		"biography": {"summary": "Short.", "content": null, "language": "en"}
+	})json"), nlohmann::json{})),
+		  "name: Nobody\n"
+		  "language: en\n"
+		  "biography: Short.\n");
+
+	EXPECT_EQ(ToString(ParseQobuzArtistInfo(nlohmann::json::parse(R"json({
+		"name": "Nobody", "biography": null
+	})json"), nlohmann::json::parse(R"json({"artists": {"items": null}})json"))),
+		  "name: Nobody\n");
+}
+
+TEST_F(QobuzDatabase, TrackInfo)
+{
+	const auto track = nlohmann::json::parse(R"json({
+		"id": 20273753, "title": "So What", "version": "Mono Version",
+		"performer": {"id": 6760, "name": "Miles Davis"},
+		"composer": {"id": 6760, "name": "Miles Davis"},
+		"work": null,
+		"isrc": "USSM11304993",
+		"copyright": "Originally released 1959",
+		"maximum_bit_depth": 24, "maximum_sampling_rate": 88.2,
+		"maximum_channel_count": 2,
+		"album": {"id": "0886444350747", "title": "Kind of Blue"},
+		"performers": "Miles Davis, Composer, Main Artist, Trumpet\r - Jimmy Cobb, Drums\r - Julian \"Cannonball\" Adderley, Alto Saxophone - Berliner Philharmoniker - , Producer -  - Engineer  - (Tonmeister)"
+	})json");
+
+	EXPECT_EQ(ToString(ParseQobuzTrackInfo(track)),
+		  "title: So What (Mono Version)\n"
+		  "artist: Miles Davis\n"
+		  "composer: Miles Davis\n"
+		  "QOBUZ_ALBUMID: 0886444350747\n"
+		  "audio: 88200:24:2\n"
+		  "isrc: USSM11304993\n"
+		  "copyright: Originally released 1959\n"
+		  "performer: Miles Davis\n"
+		  "role: Composer\n"
+		  "role: Main Artist\n"
+		  "role: Trumpet\n"
+		  "performer: Jimmy Cobb\n"
+		  "role: Drums\n"
+		  "performer: Julian \"Cannonball\" Adderley\n"
+		  "role: Alto Saxophone\n"
+		  "performer: Berliner Philharmoniker\n"
+		  "performer: Engineer\n"
+		  "performer: (Tonmeister)\n");
+
+	EXPECT_TRUE(ParseQobuzTrackInfo(nlohmann::json::parse("{}")).empty());
 }

@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "Info.hxx"
 #include "tag/Tag.hxx"
 
 #include <nlohmann/json_fwd.hpp>
@@ -168,6 +169,12 @@ public:
 	std::vector<QobuzTrack> SearchTracks(std::string_view text);
 	std::vector<QobuzAlbum> SearchAlbums(std::string_view text);
 	std::vector<QobuzArtist> SearchArtists(std::string_view text);
+
+	/**
+	 * Returns what Qobuz knows about an album, an artist or a
+	 * track.
+	 */
+	QobuzInfo GetInfo(QobuzInfoType type, std::string_view id);
 
 	/**
 	 * Returns the cover (a JPEG image) of the album of the given

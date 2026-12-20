@@ -558,6 +558,10 @@ if enable_tidal and enable_database
   sources += 'src/command/TidalPlaylistCommands.cxx'
 endif
 
+if enable_qobuz and enable_database
+  sources += 'src/command/QobuzCommands.cxx'
+endif
+
 if chromaprint_dep.found()
   sources += [
     'src/command/FingerprintCommands.cxx',

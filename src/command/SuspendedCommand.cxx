@@ -44,6 +44,7 @@ static constexpr std::array suspendable_commands{
 	"playlistdelete"sv,
 	"playlistlength"sv,
 	"playlistmove"sv,
+	"qobuzinfo"sv,
 	"readpicture"sv,
 	"rename"sv,
 	"rm"sv,

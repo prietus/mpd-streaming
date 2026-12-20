@@ -27,7 +27,7 @@
 #include "client/PendingEdit.hxx"
 #include "client/Response.hxx"
 #include "db/Features.hxx" // for ENABLE_DATABASE
-#include "input/Features.h" // for ENABLE_TIDAL
+#include "input/Features.h" // for ENABLE_TIDAL, ENABLE_QOBUZ
 #include "util/Tokenizer.hxx"
 #include "util/StaticVector.hxx"
 #include "util/StringAPI.hxx"
@@ -40,6 +40,11 @@
 #if defined(ENABLE_DATABASE) && defined(ENABLE_TIDAL)
 #include "TidalPlaylistCommands.hxx"
 #include "db/plugins/tidal/Glue.hxx"
+#endif
+
+#if defined(ENABLE_DATABASE) && defined(ENABLE_QOBUZ)
+#include "QobuzCommands.hxx"
+#include "db/plugins/qobuz/Glue.hxx"
 #endif
 
 #include <fmt/format.h>
@@ -166,6 +171,9 @@ static constexpr struct command commands[] = {
 	{ "prio", PERMISSION_PLAYER, 2, -1, handle_prio },
 	{ "prioid", PERMISSION_PLAYER, 2, -1, handle_prioid },
 	{ "protocol", PERMISSION_NONE, 0, -1, handle_protocol },
+#if defined(ENABLE_DATABASE) && defined(ENABLE_QOBUZ)
+	{ "qobuzinfo", PERMISSION_READ, 2, 2, handle_qobuzinfo },
+#endif
 	{ "random", PERMISSION_PLAYER, 1, 1, handle_random },
 	{ "rangeid", PERMISSION_ADD, 2, 2, handle_rangeid },
 	{ "readcomments", PERMISSION_READ, 1, 1, handle_read_comments },
@@ -252,6 +260,11 @@ command_available([[maybe_unused]] const Partition &partition,
 	if (StringIsEqual(cmd->cmd, "tidalfavorite") ||
 	    StringIsEqual(cmd->cmd, "tidalid"))
 		return GetTidalCatalog() != nullptr;
+#endif
+
+#if defined(ENABLE_DATABASE) && defined(ENABLE_QOBUZ)
+	if (StringIsEqual(cmd->cmd, "qobuzinfo"))
+		return IsQobuzDatabaseEnabled();
 #endif
 
 	if (StringIsEqual(cmd->cmd, "save") ||
