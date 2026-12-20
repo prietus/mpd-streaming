@@ -12,6 +12,7 @@
 #include "client/Response.hxx"
 #include "db/Interface.hxx"
 #include "db/Selection.hxx"
+#include "db/plugins/tidal/Catalog.hxx"
 #include "db/plugins/tidal/Glue.hxx"
 #include "db/plugins/tidal/Playlists.hxx"
 #include "db/plugins/tidal/Query.hxx"
@@ -28,6 +29,7 @@
 #include <algorithm>
 #include <array>
 #include <cassert>
+#include <optional>
 #include <string_view>
 
 #include <limits.h> // for UINT_MAX
@@ -368,6 +370,57 @@ handle_tidalid(Client &, Request args, Response &r)
 		r.Fmt("TIDAL_PLAYLISTID: {}\n", item.id);
 		break;
 	}
+
+	return CommandResult::OK;
+}
+
+[[gnu::pure]]
+static std::optional<TidalInfoType>
+ParseInfoType(std::string_view s) noexcept
+{
+	if (s == "album"sv)
+		return TidalInfoType::ALBUM;
+	else if (s == "artist"sv)
+		return TidalInfoType::ARTIST;
+	else if (s == "track"sv)
+		return TidalInfoType::TRACK;
+	else if (s == "lyrics"sv)
+		return TidalInfoType::LYRICS;
+	else
+		return std::nullopt;
+}
+
+CommandResult
+handle_tidalinfo(Client &, Request args, Response &r)
+{
+	auto *catalog = GetTidalCatalog();
+	if (catalog == nullptr) {
+		r.Error(ACK_ERROR_NO_EXIST, "No Tidal database");
+		return CommandResult::ERROR;
+	}
+
+	const auto type = ParseInfoType(args[0]);
+	if (!type) {
+		r.FmtError(ACK_ERROR_ARG, "Unknown type: {}", args[0]);
+		return CommandResult::ERROR;
+	}
+
+	std::string_view id{args[1]};
+	if (*type == TidalInfoType::TRACK || *type == TidalInfoType::LYRICS)
+		/* the URI of a track is accepted as well, because
+		   that is what clients have */
+		if (const auto track_id = ParseTidalTrackUri(id);
+		    !track_id.empty())
+			id = track_id;
+
+	if (!IsTidalId(id)) {
+		r.Error(ACK_ERROR_ARG, "Tidal id expected");
+		return CommandResult::ERROR;
+	}
+
+	/* this throws OperationPending */
+	for (const auto &[name, value] : catalog->GetInfo(*type, id))
+		r.Fmt("{}: {}\n", name, value);
 
 	return CommandResult::OK;
 }

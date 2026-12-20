@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "Info.hxx"
 #include "PlaylistEdit.hxx"
 #include "tag/Tag.hxx"
 
@@ -347,6 +348,15 @@ public:
 	 * cover; it is valid until the next method call
 	 */
 	std::string_view GetCover(std::string_view track_id);
+
+	/**
+	 * Returns what Tidal knows about an album, an artist or a
+	 * track, or the lyrics of a track (nothing if Tidal has
+	 * none).
+	 *
+	 * @param id an id which was accepted by IsTidalId()
+	 */
+	TidalInfo GetInfo(TidalInfoType type, std::string_view id);
 
 	EventLoop &GetEventLoop() const noexcept {
 		return event_loop;

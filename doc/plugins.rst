@@ -163,6 +163,10 @@ of them:
   <command_tidalfavorite>`.
 - ``tidalid URI`` tells the id of the album, artist, mix or playlist
   which a directory shows, see :ref:`tidalid <command_tidalid>`.
+- ``tidalinfo TYPE ID`` tells what else Tidal knows about an album
+  (e.g. its review), an artist (the biography and similar artists) or
+  a track (who has played what, and its lyrics), see :ref:`tidalinfo
+  <command_tidalinfo>`.
 - ``(tidal_albumid == '')`` matches only songs which are not from
   Tidal (if ``tidal_directory`` is used), and
   ``(tidal_albumid != '')`` matches only songs from Tidal.

@@ -69,3 +69,10 @@ handle_tidalfavorite(Client &client, Request args, Response &r);
  */
 CommandResult
 handle_tidalid(Client &client, Request args, Response &r);
+
+/**
+ * "tidalinfo": tell what Tidal knows about an album, an artist or a
+ * track, or the lyrics of a track.
+ */
+CommandResult
+handle_tidalinfo(Client &client, Request args, Response &r);

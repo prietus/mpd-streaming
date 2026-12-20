@@ -5,6 +5,7 @@
 #include "Cache.hxx"
 #include "Limits.hxx"
 #include "PendingFetch.hxx"
+#include "Query.hxx"
 #include "event/PendingOperation.hxx"
 #include "input/plugins/TidalClient.hxx"
 #include "input/plugins/TidalError.hxx"
@@ -215,6 +216,11 @@ static nlohmann::json
 ParseResponse(std::string_view s)
 {
 	auto j = nlohmann::json::parse(s);
+	if (j.is_array())
+		/* some lists (e.g. the credits of a track) come
+		   without the object around them */
+		j = nlohmann::json::object_t{{"items", std::move(j)}};
+
 	if (!j.is_object())
 		throw std::runtime_error{"Malformed response from Tidal"};
 
@@ -1309,4 +1315,78 @@ TidalCatalog::GetCover(std::string_view track_id)
 
 	/* old albums may not be available in the largest size */
 	return LoadImage(fmt::format("/images/{}/640x640.jpg"sv, id));
+}
+
+TidalInfo
+TidalCatalog::GetInfo(TidalInfoType type, std::string_view id)
+{
+	if (!IsTidalId(id))
+		throw std::invalid_argument{"Malformed Tidal id"};
+
+	/* the requests for the item itself are the ones of
+	   GetAlbum() and GetTrack(), whose responses are probably in
+	   the cache; what else Tidal knows is optional */
+	const auto load = [this](std::vector<std::string> paths){
+		auto responses = Load(paths);
+		if (responses.front().is_null())
+			throw std::runtime_error{"Failed to load the item from Tidal"};
+
+		return responses;
+	};
+
+	switch (type) {
+	case TidalInfoType::ALBUM:
+		{
+			const auto responses = load({
+				fmt::format("/albums/{}"sv, id),
+				fmt::format("/albums/{}/review"sv, id),
+			});
+
+			return ParseTidalAlbumInfo(responses[0], responses[1]);
+		}
+
+	case TidalInfoType::ARTIST:
+		{
+			const auto responses = load({
+				fmt::format("/artists/{}"sv, id),
+				fmt::format("/artists/{}/bio"sv, id),
+				/* the same request as GetSimilarArtists() */
+				fmt::format("/artists/{}/similar?limit=50"sv, id),
+			});
+
+			return ParseTidalArtistInfo(responses[0], responses[1],
+						    responses[2]);
+		}
+
+	case TidalInfoType::TRACK:
+		{
+			const auto responses = load({
+				fmt::format("/tracks/{}"sv, id),
+				fmt::format("/tracks/{}/credits"sv, id),
+			});
+
+			const auto &credits = responses[1];
+			const auto items = credits.is_object()
+				? credits.find("items"sv)
+				: credits.end();
+
+			return ParseTidalTrackInfo(responses[0],
+						   items != credits.end()
+						   ? *items
+						   : nlohmann::json{});
+		}
+
+	case TidalInfoType::LYRICS:
+		try {
+			return ParseTidalLyrics(Load(fmt::format("/tracks/{}/lyrics"sv, id)));
+		} catch (const TidalError &e) {
+			if (e.GetStatus() == 404)
+				/* Tidal has no lyrics for this track */
+				return {};
+
+			throw;
+		}
+	}
+
+	return {};
 }

@@ -2,6 +2,7 @@ util = static_library(
   'util',
   'Exception.cxx',
   'UTF8.cxx',
+  'HtmlToText.cxx',
   'MimeType.cxx',
   'TruncateString.cxx',
   'StringStrip.cxx',

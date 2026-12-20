@@ -219,6 +219,7 @@ static constexpr struct command commands[] = {
 #if defined(ENABLE_DATABASE) && defined(ENABLE_TIDAL)
 	{ "tidalfavorite", PERMISSION_CONTROL, 2, 3, handle_tidalfavorite },
 	{ "tidalid", PERMISSION_READ, 1, 1, handle_tidalid },
+	{ "tidalinfo", PERMISSION_READ, 2, 2, handle_tidalinfo },
 #endif
 	{ "toggleoutput", PERMISSION_OUTPUT, 1, 1, handle_toggleoutput },
 #ifdef ENABLE_DATABASE
@@ -258,7 +259,8 @@ command_available([[maybe_unused]] const Partition &partition,
 
 #if defined(ENABLE_DATABASE) && defined(ENABLE_TIDAL)
 	if (StringIsEqual(cmd->cmd, "tidalfavorite") ||
-	    StringIsEqual(cmd->cmd, "tidalid"))
+	    StringIsEqual(cmd->cmd, "tidalid") ||
+	    StringIsEqual(cmd->cmd, "tidalinfo"))
 		return GetTidalCatalog() != nullptr;
 #endif
 

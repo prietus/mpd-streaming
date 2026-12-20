@@ -1155,6 +1155,83 @@ remote playlists (absolute URI with a supported scheme).
 
     Other directories (e.g. lists of albums) are not found.
 
+.. _command_tidalinfo:
+
+:command:`tidalinfo {TYPE} {ID}`
+    Tells what Tidal knows about an album, an artist or a track
+    (only available with the :ref:`Tidal database plugin
+    <tidal_database>`).  ``TYPE`` is ``album``, ``artist``,
+    ``track`` or ``lyrics``, and ``ID`` is the id which Tidal has
+    assigned to it (see the tags ``tidal_albumid`` and
+    ``tidal_artistid``); a track may also be given as its URI
+    (``tidal://track/ID``).  Example::
+
+     tidalinfo track tidal://track/1730142
+     title: So What
+     artist: Miles Davis
+     TIDAL_ALBUMID: 655910
+     quality: HI_RES_LOSSLESS
+     isrc: USSM15900113
+     copyright: Originally released 1959.
+     bpm: 137
+     key: D minor
+     performer: Miles Davis
+     role: Composer
+     role: Trumpet
+     performer: Jimmy Cobb
+     role: Drums
+     OK
+
+    The response is like the one of :ref:`qobuzinfo
+    <command_qobuzinfo>`: lines whose value is unknown are omitted,
+    clients must ignore lines they do not know, and all texts are
+    plain text.
+
+    An album has these lines:
+
+    - ``title``, ``date``, ``copyright``
+    - ``artist``: one of the main artists, followed by its
+      ``TIDAL_ARTISTID``; may be repeated
+    - ``type``: the kind of release as Tidal calls it, e.g. ``album``,
+      ``ep`` or ``single``
+    - ``tracks``, ``discs``: their numbers
+    - ``duration``: of the whole album, in seconds
+    - ``quality``: the best quality in which Tidal offers it:
+      ``HI_RES_LOSSLESS``, ``LOSSLESS``, ``HIGH`` or ``LOW``
+    - ``upc``: the bar code
+    - ``source``: where the following text comes from
+    - ``description``: one paragraph of the review; may be repeated
+
+    An artist has these lines:
+
+    - ``name``
+    - ``image``: the address of a picture
+    - ``source``: where the biography comes from
+    - ``biography``: one paragraph; may be repeated
+    - ``similar``: the name of a similar artist, followed by its
+      ``TIDAL_ARTISTID``; may be repeated
+
+    A track has these lines:
+
+    - ``title``, ``artist``, ``isrc``, ``copyright``
+    - ``TIDAL_ALBUMID``: the id of its album
+    - ``quality``: the best quality, like for an album
+    - ``bpm``: the tempo in beats per minute
+    - ``key``: the musical key, e.g. ``D minor``
+    - ``performer``: the name of somebody who has contributed to the
+      recording, followed by one ``role`` line for each task (e.g.
+      ``Trumpet``, ``Producer``); may be repeated
+
+    The lyrics of a track have these lines; the response is empty if
+    Tidal has no lyrics for it:
+
+    - ``provider``: where they come from
+    - ``synced``: one line with the time at which it is sung, in the
+      form ``[MM:SS.hh] TEXT``; repeated for each line, but missing if
+      the times are unknown
+    - ``text``: one line; repeated for each line, and empty between
+      the stanzas
+
 .. _command_qobuzinfo:
 
 :command:`qobuzinfo {TYPE} {ID}`

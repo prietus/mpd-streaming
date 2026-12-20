@@ -3,6 +3,7 @@
 
 #include "MakeTag.hxx"
 #include "db/plugins/tidal/Catalog.hxx"
+#include "db/plugins/tidal/Info.hxx"
 #include "db/plugins/tidal/Names.hxx"
 #include "db/plugins/tidal/PlaylistEdit.hxx"
 #include "db/plugins/tidal/Playlists.hxx"
@@ -685,4 +686,222 @@ TEST_F(TidalDatabase, PlaylistEditRandom)
 		std::erase_if(result, is_hidden);
 		EXPECT_EQ(result, client);
 	}
+}
+
+[[gnu::pure]]
+static std::string
+ToString(const TidalInfo &info)
+{
+	std::string result;
+	for (const auto &[name, value] : info) {
+		result += name;
+		result += ": ";
+		result += value;
+		result += '\n';
+	}
+
+	return result;
+}
+
+TEST_F(TidalDatabase, StripLinks)
+{
+	EXPECT_EQ(StripTidalLinks(""sv), "");
+	EXPECT_EQ(StripTidalLinks("plain text"sv), "plain text");
+	EXPECT_EQ(StripTidalLinks("[wimpLink albumId=\"145963503\"]Kind of Blue[/wimpLink] by [wimpLink artistId=\"55\"]Miles Davis[/wimpLink]."sv),
+		  "Kind of Blue by Miles Davis.");
+	EXPECT_EQ(StripTidalLinks("[wimpLink]x[/wimpLink]"sv), "x");
+
+	/* other brackets stay */
+	EXPECT_EQ(StripTidalLinks("it. [Sony Japan released the CD in 2002.] ~ a[0]"sv),
+		  "it. [Sony Japan released the CD in 2002.] ~ a[0]");
+	EXPECT_EQ(StripTidalLinks("[wimpLinks]x [wimpLink artistId=\"1\" unfinished"sv),
+		  "[wimpLinks]x [wimpLink artistId=\"1\" unfinished");
+}
+
+TEST_F(TidalDatabase, AlbumInfo)
+{
+	const auto album = nlohmann::json::parse(R"json({
+		"id": 655910, "title": "Kind Of Blue", "version": "Legacy Edition",
+		"duration": 2726, "numberOfTracks": 5, "numberOfVolumes": 1,
+		"releaseDate": "1959-08-17",
+		"copyright": "Originally released 1959",
+		"type": "ALBUM", "upc": "5099749522428",
+		"audioQuality": "LOSSLESS",
+		"mediaMetadata": {"tags": ["LOSSLESS", "HIRES_LOSSLESS"]},
+		"artist": {"id": 55, "name": "Miles Davis", "type": "MAIN"},
+		"artists": [
+			{"id": 55, "name": "Miles Davis", "type": "MAIN"},
+			{"id": 9042, "name": "John Coltrane", "type": "FEATURED"}
+		]
+	})json");
+	const auto review = nlohmann::json::parse(R"json({
+		"source": "TiVo",
+		"text": "[wimpLink albumId=\"655910\"]Kind of Blue[/wimpLink] towers above its peers.<br/>It is <b>the</b> jazz album. [Sony released it.]",
+		"summary": ""
+	})json");
+
+	EXPECT_EQ(ToString(ParseTidalAlbumInfo(album, review)),
+		  "title: Kind Of Blue (Legacy Edition)\n"
+		  "artist: Miles Davis\n"
+		  "TIDAL_ARTISTID: 55\n"
+		  "date: 1959-08-17\n"
+		  "type: album\n"
+		  "tracks: 5\n"
+		  "discs: 1\n"
+		  "duration: 2726\n"
+		  "quality: HI_RES_LOSSLESS\n"
+		  "upc: 5099749522428\n"
+		  "copyright: Originally released 1959\n"
+		  "source: TiVo\n"
+		  "description: Kind of Blue towers above its peers.\n"
+		  "description: It is the jazz album. [Sony released it.]\n");
+
+	/* no review (that request has failed), no list of artists,
+	   CD quality */
+	EXPECT_EQ(ToString(ParseTidalAlbumInfo(nlohmann::json::parse(R"json({
+		"title": "Aja", "type": "EP", "audioQuality": "LOSSLESS",
+		"mediaMetadata": {"tags": ["LOSSLESS"]},
+		"artist": {"id": 7, "name": "Steely Dan"}
+	})json"), nlohmann::json{})),
+		  "title: Aja\n"
+		  "artist: Steely Dan\n"
+		  "TIDAL_ARTISTID: 7\n"
+		  "type: ep\n"
+		  "quality: LOSSLESS\n");
+
+	/* a review without text is nothing */
+	EXPECT_EQ(ToString(ParseTidalAlbumInfo(nlohmann::json::parse(R"json({"title": "Aja"})json"),
+					       nlohmann::json::parse(R"json({"source": "TiVo", "text": " ", "summary": null})json"))),
+		  "title: Aja\n");
+
+	EXPECT_TRUE(ParseTidalAlbumInfo(nlohmann::json::parse("{}"), nlohmann::json{}).empty());
+}
+
+TEST_F(TidalDatabase, ArtistInfo)
+{
+	const auto artist = nlohmann::json::parse(R"json({
+		"id": 55, "name": "Miles Davis",
+		"picture": "e11debbb-a25d-4410-9dc0-bb6114ddff30"
+	})json");
+	const auto bio = nlohmann::json::parse(R"json({
+		"source": "TiVo",
+		"text": "He played the trumpet. <br/>Davis was the son of a dental surgeon. ~ William Ruhlmann",
+		"summary": ""
+	})json");
+	const auto similar = nlohmann::json::parse(R"json({
+		"limit": 50, "totalNumberOfItems": 3,
+		"items": [
+			{"id": 10442, "name": "Cannonball Adderley"},
+			{"id": 1, "name": " "},
+			{"name": "No id"},
+			"malformed",
+			{"id": 1070, "name": "Charles Mingus"}
+		]
+	})json");
+
+	EXPECT_EQ(ToString(ParseTidalArtistInfo(artist, bio, similar)),
+		  "name: Miles Davis\n"
+		  "image: https://resources.tidal.com/images/e11debbb/a25d/4410/9dc0/bb6114ddff30/750x750.jpg\n"
+		  "source: TiVo\n"
+		  "biography: He played the trumpet.\n"
+		  "biography: Davis was the son of a dental surgeon. ~ William Ruhlmann\n"
+		  "similar: Cannonball Adderley\n"
+		  "TIDAL_ARTISTID: 10442\n"
+		  "similar: Charles Mingus\n"
+		  "TIDAL_ARTISTID: 1070\n");
+
+	/* neither a biography nor similar artists, and a picture
+	   which is not an id */
+	EXPECT_EQ(ToString(ParseTidalArtistInfo(nlohmann::json::parse(R"json({
+		"name": "Nobody", "picture": "../../evil"
+	})json"), nlohmann::json{}, nlohmann::json{})),
+		  "name: Nobody\n");
+
+	EXPECT_EQ(ToString(ParseTidalArtistInfo(nlohmann::json::parse(R"json({
+		"name": "Nobody", "picture": null
+	})json"), nlohmann::json::parse(R"json({"text": null})json"),
+						nlohmann::json::parse(R"json({"items": []})json"))),
+		  "name: Nobody\n");
+}
+
+TEST_F(TidalDatabase, TrackInfo)
+{
+	const auto track = nlohmann::json::parse(R"json({
+		"id": 1730142, "title": "So What", "version": "Mono",
+		"copyright": "Originally released 1959",
+		"bpm": 137, "key": "D", "keyScale": "MINOR",
+		"isrc": "USSM15900113",
+		"audioQuality": "LOSSLESS",
+		"mediaMetadata": {"tags": ["LOSSLESS"]},
+		"artist": {"id": 55, "name": "Miles Davis"},
+		"album": {"id": 655910, "title": "Kind Of Blue"}
+	})json");
+	const auto credits = nlohmann::json::parse(R"json([
+		{"type": "Producer", "contributors": [{"name": "Irving Townsend"}]},
+		{"type": "Composer", "contributors": [{"name": "Miles Davis", "id": 55}]},
+		{"type": "Associated Performer", "contributors": [
+			{"name": "Miles Davis", "id": 55},
+			{"name": "John Coltrane", "id": 9042}
+		]},
+		{"type": "Trumpet", "contributors": [{"name": "Miles Davis", "id": 55}]},
+		{"type": "Trumpet", "contributors": [{"name": "Miles Davis"}, {"name": ""}]},
+		{"type": "", "contributors": [{"name": "Nobody"}]},
+		{"type": "Tenor Saxophone", "contributors": null},
+		"malformed"
+	])json");
+
+	EXPECT_EQ(ToString(ParseTidalTrackInfo(track, credits)),
+		  "title: So What (Mono)\n"
+		  "artist: Miles Davis\n"
+		  "TIDAL_ALBUMID: 655910\n"
+		  "quality: LOSSLESS\n"
+		  "isrc: USSM15900113\n"
+		  "copyright: Originally released 1959\n"
+		  "bpm: 137\n"
+		  "key: D minor\n"
+		  "performer: Irving Townsend\n"
+		  "role: Producer\n"
+		  "performer: Miles Davis\n"
+		  "role: Composer\n"
+		  "role: Associated Performer\n"
+		  "role: Trumpet\n"
+		  "performer: John Coltrane\n"
+		  "role: Associated Performer\n");
+
+	/* the credits could not be loaded */
+	EXPECT_EQ(ToString(ParseTidalTrackInfo(nlohmann::json::parse(R"json({
+		"title": "Aja", "key": null, "bpm": null
+	})json"), nlohmann::json{})),
+		  "title: Aja\n");
+}
+
+TEST_F(TidalDatabase, Lyrics)
+{
+	const auto lyrics = nlohmann::json::parse(R"json({
+		"trackId": 43719967, "lyricsProvider": "MUSIXMATCH",
+		"lyrics": "\nSatellite's gone\r\nup to the skies\n\n\nThis satellite of love\n\n",
+		"subtitles": "[00:03.94] Satellite's gone\n[00:15.78] up to the skies\n\n[00:39.87] This satellite of love\n"
+	})json");
+
+	EXPECT_EQ(ToString(ParseTidalLyrics(lyrics)),
+		  "provider: MUSIXMATCH\n"
+		  "synced: [00:03.94] Satellite's gone\n"
+		  "synced: [00:15.78] up to the skies\n"
+		  "synced: [00:39.87] This satellite of love\n"
+		  "text: Satellite's gone\n"
+		  "text: up to the skies\n"
+		  "text: \n"
+		  "text: \n"
+		  "text: This satellite of love\n");
+
+	/* not all lyrics have the time of each line */
+	EXPECT_EQ(ToString(ParseTidalLyrics(nlohmann::json::parse(R"json({
+		"lyricsProvider": "MUSIXMATCH", "lyrics": "One line", "subtitles": null
+	})json"))),
+		  "provider: MUSIXMATCH\n"
+		  "text: One line\n");
+
+	EXPECT_TRUE(ParseTidalLyrics(nlohmann::json::parse(R"json({
+		"lyricsProvider": "MUSIXMATCH", "lyrics": null, "subtitles": ""
+	})json")).empty());
 }

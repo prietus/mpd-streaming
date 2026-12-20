@@ -391,38 +391,6 @@ TEST_F(QobuzDatabase, TrackTag)
 	EXPECT_EQ(GetTagValue(empty, TAG_QOBUZ_ALBUMID), ""sv);
 }
 
-TEST_F(QobuzDatabase, HtmlToText)
-{
-	using Paragraphs = std::vector<std::string>;
-
-	EXPECT_EQ(QobuzHtmlToText(""sv), Paragraphs{});
-	EXPECT_EQ(QobuzHtmlToText(" \n<br />\r\n<p></p> "sv), Paragraphs{});
-	EXPECT_EQ(QobuzHtmlToText("plain text"sv), Paragraphs{"plain text"});
-
-	/* inline markup is dropped, and so is the white space around
-	   a paragraph */
-	EXPECT_EQ(QobuzHtmlToText("A <em>great</em>  album.\t "sv),
-		  Paragraphs{"A great album."});
-	EXPECT_EQ(QobuzHtmlToText("<p style=\"text-align: justify;\">One.</p><P>Two.<br />Three.</p>"sv),
-		  (Paragraphs{"One.", "Two.", "Three."}));
-
-	/* plain text with one paragraph per line */
-	EXPECT_EQ(QobuzHtmlToText("One.\r\n\r\nTwo.\n<br />&copy  TiVo"sv),
-		  (Paragraphs{"One.", "Two.", "\xc2\xa9 TiVo"}));
-
-	/* character references, with and without semicolon */
-	EXPECT_EQ(QobuzHtmlToText("R&amp;B &lt;live&gt; &quot;x&quot;&nbsp;&#233;&#xE9;&#x20AC;"sv),
-		  Paragraphs{"R&B <live> \"x\" \xc3\xa9\xc3\xa9\xe2\x82\xac"});
-	EXPECT_EQ(QobuzHtmlToText("a\xc2\xa0" "b&#10;c&#0;&#xD800;"sv),
-		  Paragraphs{"a b c&#0;&#xD800;"});
-
-	/* neither tags nor character references */
-	EXPECT_EQ(QobuzHtmlToText("AT&T, Simon &copyright; 1 < 2 > 0, a <b"sv),
-		  Paragraphs{"AT&T, Simon &copyright; 1 < 2 > 0, a <b"});
-	EXPECT_EQ(QobuzHtmlToText("x<!-- hidden -->y</unknown>z"sv),
-		  Paragraphs{"xyz"});
-}
-
 [[gnu::pure]]
 static std::string
 ToString(const QobuzInfo &info)

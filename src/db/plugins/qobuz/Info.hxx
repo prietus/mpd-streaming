@@ -29,15 +29,6 @@ enum class QobuzInfoType {
 using QobuzInfo = std::vector<std::pair<std::string_view, std::string>>;
 
 /**
- * Convert one of Qobuz's texts (which may contain HTML markup) to
- * plain text.
- *
- * @return the paragraphs; none of them is empty
- */
-std::vector<std::string>
-QobuzHtmlToText(std::string_view html);
-
-/**
  * @param j the response of "album/get"
  */
 QobuzInfo

@@ -29,6 +29,7 @@ if enable_tidal
   db_plugins_sources += [
     'tidal/Cache.cxx',
     'tidal/Catalog.cxx',
+    'tidal/Info.cxx',
     'tidal/Names.cxx',
     'tidal/PendingFetch.cxx',
     'tidal/PlaylistEdit.cxx',
