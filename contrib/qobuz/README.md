@@ -69,7 +69,8 @@ only the `input` block and add `qobuz_directory "Qobuz"` to the
 
 Then use any MPD client.  The directory `Qobuz` contains your favorite
 albums, artists and tracks, your playlists, and in `Discover` some of
-Qobuz's lists (new releases, press awards, ...) and playlists.
+Qobuz's lists (new releases, press awards, ...) and its playlists,
+sorted into the same categories as in Qobuz's applications.
 Searches include the whole Qobuz catalog, and clients which show covers
 get them from Qobuz.  After changing your favorites in the Qobuz app,
 use the "update" function of the client to see them immediately.

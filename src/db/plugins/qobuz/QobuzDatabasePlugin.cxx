@@ -58,6 +58,12 @@ static constexpr std::pair<std::string_view, std::string_view> featured[] = {
 };
 
 /**
+ * The directory inside "Discover/Playlists" which contains Qobuz's
+ * playlists of all categories; the other ones are the categories.
+ */
+static constexpr auto ALL = "All"sv;
+
+/**
  * These directories are not listed, because any id can be appended to
  * them.  They are meant to be used by scripts and by clients which
  * know the ids.
@@ -266,6 +272,17 @@ private:
 			   const VisitDirectory &visit_directory,
 			   SongSink *sink) const;
 
+	/**
+	 * Walk Qobuz's own playlists, which are sorted into
+	 * categories.
+	 *
+	 * @param rest the path inside "Discover/Playlists"
+	 */
+	void WalkFeaturedPlaylists(std::string_view parent,
+				   std::string_view rest, bool recursive,
+				   const VisitDirectory &visit_directory,
+				   SongSink *sink) const;
+
 	void WalkDiscover(std::string_view rest, bool recursive,
 			  const VisitDirectory &visit_directory,
 			  SongSink *sink) const;
@@ -461,6 +478,38 @@ QobuzDatabase::WalkPlaylists(std::string_view parent,
 }
 
 void
+QobuzDatabase::WalkFeaturedPlaylists(std::string_view parent,
+				     std::string_view rest, bool recursive,
+				     const VisitDirectory &visit_directory,
+				     SongSink *sink) const
+{
+	/* the first one has no id, which means "no category" */
+	std::vector<QobuzPlaylistTag> tags;
+	tags.push_back(QobuzPlaylistTag{{}, std::string{ALL}});
+	for (auto &i : catalog.GetPlaylistTags())
+		tags.push_back(std::move(i));
+
+	const auto names = MakeQobuzNames(tags);
+
+	if (rest.empty()) {
+		if (recursive && sink != nullptr)
+			throw std::runtime_error{"Too many songs; please choose a category"};
+
+		for (const auto &i : names)
+			EmitDirectory(visit_directory, parent, i);
+		return;
+	}
+
+	const auto [tag_name, name] = Split(rest, '/');
+	const auto &tag = FindName(std::span<const QobuzPlaylistTag>{tags},
+				   std::span<const std::string>{names},
+				   tag_name);
+	WalkPlaylists(fmt::format("{}/{}"sv, parent, tag_name),
+		      catalog.GetFeaturedPlaylists(tag.id),
+		      name, recursive, visit_directory, sink);
+}
+
+void
 QobuzDatabase::WalkDiscover(std::string_view rest, bool recursive,
 			    const VisitDirectory &visit_directory,
 			    SongSink *sink) const
@@ -479,8 +528,8 @@ QobuzDatabase::WalkDiscover(std::string_view rest, bool recursive,
 	const auto path = fmt::format("{}/{}"sv, DISCOVER, first);
 
 	if (first == PLAYLISTS) {
-		WalkPlaylists(path, catalog.GetFeaturedPlaylists(),
-			      name, recursive, visit_directory, sink);
+		WalkFeaturedPlaylists(path, name, recursive,
+				      visit_directory, sink);
 		return;
 	}
 

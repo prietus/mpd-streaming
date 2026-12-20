@@ -44,6 +44,14 @@ struct QobuzPlaylist {
 	std::string id, title;
 };
 
+/**
+ * One of the categories into which Qobuz sorts its own playlists
+ * (e.g. "Moods").  The "id" is the name of the category in the API
+ * (its "slug"), which is not necessarily a valid id according to
+ * IsQobuzId().
+ */
+using QobuzPlaylistTag = QobuzPlaylist;
+
 struct QobuzTrack {
 	std::string uri;
 	Tag tag;
@@ -118,9 +126,18 @@ public:
 	std::vector<QobuzPlaylist> GetPlaylists();
 
 	/**
-	 * Returns playlists made by Qobuz.
+	 * Returns the categories of the playlists made by Qobuz, in
+	 * Qobuz's order.
 	 */
-	std::vector<QobuzPlaylist> GetFeaturedPlaylists();
+	std::vector<QobuzPlaylistTag> GetPlaylistTags();
+
+	/**
+	 * Returns playlists made by Qobuz.
+	 *
+	 * @param tag the id of a #QobuzPlaylistTag; empty for the
+	 * playlists of all categories
+	 */
+	std::vector<QobuzPlaylist> GetFeaturedPlaylists(std::string_view tag={});
 
 	/**
 	 * Returns one of Qobuz's lists of albums.

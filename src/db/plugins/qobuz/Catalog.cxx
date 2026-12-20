@@ -47,6 +47,19 @@ static constexpr std::size_t FEATURED_PAGE_SIZE = 50;
 static constexpr std::size_t MAX_FEATURED = 200;
 
 /**
+ * Qobuz returns no more than this number of its own playlists at a
+ * time.  Some categories have several hundred.
+ */
+static constexpr std::size_t FEATURED_PLAYLISTS_PAGE_SIZE = 100;
+static constexpr std::size_t MAX_FEATURED_PLAYLISTS = 500;
+
+/**
+ * The names of the playlist categories are shown in this language,
+ * like the names of all other directories.
+ */
+static constexpr auto TAG_LANGUAGE = "en"sv;
+
+/**
  * Qobuz does not send more than this number of an artist's releases
  * at a time.
  */
@@ -397,12 +410,62 @@ QobuzCatalog::GetPlaylists()
 					"playlists"sv, PAGE_SIZE, MAX_ITEMS));
 }
 
-std::vector<QobuzPlaylist>
-QobuzCatalog::GetFeaturedPlaylists()
+/**
+ * Determine the name of a playlist category.  Its attribute
+ * "name_json" is a string which contains a JSON object with one name
+ * for each language.
+ */
+static std::string
+ParseTagName(const nlohmann::json &j, std::string_view slug)
 {
-	return ParsePlaylists(LoadItems("playlist/getFeatured?type=editor-picks"sv,
-					"playlists"sv,
-					FEATURED_PAGE_SIZE, MAX_FEATURED));
+	try {
+		const auto names = nlohmann::json::parse(GetString(j, "name_json"sv));
+		if (names.is_object())
+			if (const auto name = GetString(names, TAG_LANGUAGE);
+			    !name.empty())
+				return std::string{name};
+	} catch (const nlohmann::json::exception &) {
+	}
+
+	return std::string{slug};
+}
+
+std::vector<QobuzPlaylistTag>
+QobuzCatalog::GetPlaylistTags()
+{
+	const auto j = Load(std::string{"playlist/getTags"sv});
+	const auto tags = j.find("tags"sv);
+	if (tags == j.end() || !tags->is_array())
+		throw std::runtime_error{"Malformed response from Qobuz"};
+
+	std::vector<QobuzPlaylistTag> result;
+	for (const auto &i : *tags) {
+		if (!i.is_object())
+			continue;
+
+		const auto slug = GetString(i, "slug"sv);
+		if (slug.empty())
+			continue;
+
+		result.push_back(QobuzPlaylistTag{
+			std::string{slug},
+			ParseTagName(i, slug),
+		});
+	}
+
+	return result;
+}
+
+std::vector<QobuzPlaylist>
+QobuzCatalog::GetFeaturedPlaylists(std::string_view tag)
+{
+	auto path = std::string{"playlist/getFeatured?type=editor-picks"sv};
+	if (!tag.empty())
+		path += fmt::format("&tags={}"sv, CurlEscapeUriPath(tag));
+
+	return ParsePlaylists(LoadItems(path, "playlists"sv,
+					FEATURED_PLAYLISTS_PAGE_SIZE,
+					MAX_FEATURED_PLAYLISTS));
 }
 
 std::vector<QobuzAlbum>

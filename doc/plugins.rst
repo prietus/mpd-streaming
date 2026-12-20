@@ -233,7 +233,10 @@ directory, use the ``simple`` plugin with the setting
 - :file:`Discover` contains some of Qobuz's own lists of albums
   (:file:`New Releases`, :file:`Most Streamed`, :file:`Press Awards`,
   :file:`Qobuzissime`, :file:`Ideal Discography`) and its
-  :file:`Playlists`.
+  :file:`Playlists`.  These are sorted into the categories of
+  Qobuz's applications (e.g. :file:`Hi-Res`, :file:`Moods`,
+  :file:`Label Stories`), whose names are always English;
+  :file:`All` contains the playlists of all categories.
 - The directories :file:`Album/ID` and :file:`Artist/ID` (which are
   not listed) contain the album and the artist with the given id,
   even if they are not favorites of the user, e.g. ``mpc add
