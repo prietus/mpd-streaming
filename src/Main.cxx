@@ -9,6 +9,7 @@
 #include "PlaylistFile.hxx"
 #include "MusicChunk.hxx"
 #include "StateFile.hxx"
+#include "PlayHistory.hxx"
 #include "Listen.hxx"
 #include "client/Config.hxx"
 #include "client/List.hxx"
@@ -459,6 +460,11 @@ MainConfigured(const CommandLineOptions &options,
 	}
 #endif
 
+	/* before the state file, which may start the player */
+	if (auto history_file = raw_config.GetPath(ConfigOption::HISTORY_FILE);
+	    !history_file.IsNull())
+		instance.play_history = std::make_unique<PlayHistory>(std::move(history_file));
+
 	glue_state_file_init(instance, raw_config);
 
 #ifdef ENABLE_DATABASE
@@ -519,6 +525,10 @@ MainConfigured(const CommandLineOptions &options,
 
 	if (instance.state_file)
 		instance.state_file->Write();
+
+	/* the song which is playing now would be lost otherwise */
+	for (auto &partition : instance.partitions)
+		partition.UpdatePlayHistory(true);
 
 	instance.BeginShutdownUpdate();
 	instance.BeginShutdownPartitions();

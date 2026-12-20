@@ -324,6 +324,27 @@ if enable_database
   )
 
   test(
+    'TestPlayHistory',
+    executable(
+      'TestPlayHistory',
+      'TestPlayHistory.cxx',
+      '../src/PlayHistory.cxx',
+      '../src/SongSave.cxx',
+      '../src/TagSave.cxx',
+      include_directories: inc,
+      dependencies: [
+        fmt_dep,
+        log_dep,
+        fs_dep,
+        pcm_basic_dep,
+        song_dep,
+        db_plugins_dep,
+        gtest_dep,
+      ],
+    ),
+  )
+
+  test(
     'test_translate_song',
     executable(
       'test_translate_song',

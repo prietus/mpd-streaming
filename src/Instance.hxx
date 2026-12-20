@@ -43,6 +43,7 @@ class ClientList;
 struct Partition;
 class AudioOutputControl;
 class StateFile;
+class PlayHistory;
 class RemoteTagCache;
 class StickerDatabase;
 class StickerCleanupService;
@@ -135,6 +136,12 @@ struct Instance final
 	std::list<Partition> partitions;
 
 	std::unique_ptr<StateFile> state_file;
+
+	/**
+	 * The file with all songs which have been played; nullptr if
+	 * none is configured.
+	 */
+	std::unique_ptr<PlayHistory> play_history;
 
 #ifdef ENABLE_SQLITE
 	std::unique_ptr<StickerDatabase> sticker_database;

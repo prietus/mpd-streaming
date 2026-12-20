@@ -1,6 +1,7 @@
 ver 0.26 (not yet released)
 * protocol
   - "outputs" shows the format in which a device gets the audio and whether playback is bit-perfect
+  - add command "history" and setting "history_file" to remember which songs have been played
 * input
   - tidal: new plugin to play Tidal streams (using OAuth)
 * database

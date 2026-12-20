@@ -576,6 +576,37 @@ Querying :program:`MPD`'s status
       1970-01-01 UTC)
     - ``playtime``: time length of music played
 
+.. _command_history:
+
+:command:`history [START:END]`
+    Shows the songs which have been played, the oldest first (only
+    available with the setting :ref:`history_file <history_file>`).
+    Each song comes with its tags as they were when it was played,
+    with the ``Format`` in which it was decoded, and with:
+
+    - ``started``: when the song started, as a time stamp in ISO
+      8601 format (UTC)
+    - ``played``: for how long it played, in seconds.  Pauses do not
+      count, and neither does what was skipped by seeking.
+
+    The song which is playing now is added when it ends.  A song
+    which is played twice is there twice.  A long history does not
+    fit into the output buffer of a client (see
+    ``max_output_buffer_size``): ask for it piece by piece, with a
+    range of positions in the history.  Example::
+
+     history 1200:1201
+     file: tidal://track/1730142
+     Format: 44100:16:2
+     Title: So What
+     Artist: Miles Davis
+     Album: Kind Of Blue
+     Genre: Jazz
+     Time: 562
+     duration: 562.000
+     started: 2026-12-20T19:03:14Z
+     played: 562.013
+
 Playback options
 ================
 

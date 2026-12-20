@@ -12,6 +12,7 @@
 #include "mixer/Memento.hxx"
 #include "player/Control.hxx"
 #include "player/Listener.hxx"
+#include "PlayHistory.hxx"
 #include "protocol/RangeArg.hxx"
 #include "db/Features.hxx" // for ENABLE_DATABASE
 #include "util/IntrusiveList.hxx"
@@ -63,6 +64,17 @@ struct Partition final : QueueListener, PlayerListener, MixerListener {
 	MaskMonitor global_events;
 
 	struct playlist playlist;
+
+	/**
+	 * Follows the player for the #PlayHistory of the #Instance.
+	 */
+	PlayTracker play_tracker;
+
+	/**
+	 * Has a song started which #play_tracker does not know of
+	 * yet?
+	 */
+	bool song_started = false;
 
 	MultipleOutputs outputs;
 
@@ -278,6 +290,14 @@ struct Partition final : QueueListener, PlayerListener, MixerListener {
 	 * if it was one-shot.
 	 */
 	void BorderPause() noexcept;
+
+	/**
+	 * Tell the #PlayHistory what the player does now.
+	 *
+	 * @param shutdown true to write the song which is playing
+	 * right now as if it had ended, because MPD is about to exit
+	 */
+	void UpdatePlayHistory(bool shutdown=false) noexcept;
 
 private:
 	/* virtual methods from class QueueListener */

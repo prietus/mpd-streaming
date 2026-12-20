@@ -951,6 +951,32 @@ The State File
    * - **restore_paused yes|no**
      - If set to :samp:`yes`, then :program:`MPD` is put into pause mode instead of starting playback after startup. Default is :samp:`no`.
 
+.. _history_file:
+
+The history file
+^^^^^^^^^^^^^^^^
+
+The history file is a file where :program:`MPD` writes down each song
+it has played: when it started, for how long it played, and its tags
+at that time.  Clients read it with the command :ref:`history
+<command_history>`, e.g. to show which music is played most.  It is
+an optional setting; without it, nothing is remembered.
+
+A song is added to the file when it ends (or when it is skipped or
+stopped, or :program:`MPD` exits).  A song which played for less than
+a second is left out.  The file is plain text and only ever grows, by
+a few hundred bytes with each song; to forget the history, delete the
+file.
+
+.. list-table::
+   :widths: 20 80
+   :header-rows: 1
+
+   * - Setting
+     - Description
+   * - **history_file PATH**
+     - Specify the history file location. The parent directory must be writable by the :program:`MPD` user (+wx).
+
 The Sticker Database
 ^^^^^^^^^^^^^^^^^^^^
 

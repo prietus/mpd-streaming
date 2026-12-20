@@ -398,6 +398,7 @@ sources = [
   'src/MusicChunkPtr.cxx',
   'src/Mapper.cxx',
   'src/Partition.cxx',
+  'src/PlayHistory.cxx',
   'src/Permissions.cxx',
   'src/player/CrossFade.cxx',
   'src/player/Thread.cxx',

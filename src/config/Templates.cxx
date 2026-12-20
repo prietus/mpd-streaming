@@ -15,6 +15,7 @@ const ConfigTemplate config_param_templates[] = {
 	{ "follow_outside_symlinks" },
 	{ "db_file" },
 	{ "sticker_file" },
+	{ "history_file" },
 	{ "log_file" },
 	{ "pid_file", false, true },
 	{ "state_file" },

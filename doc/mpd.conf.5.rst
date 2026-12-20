@@ -140,6 +140,13 @@ File Settings
    (flat, no subdirectories).  If you do not configure this, you
    cannot save playlists.
 
+.. confval:: history_file
+   :type: PATH
+
+   The location of the history file, where mpd writes down each song it has
+   played, for the command "history". Without this setting, nothing is
+   remembered.
+
 .. confval:: state_file
    :type: PATH
 

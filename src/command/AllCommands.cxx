@@ -116,6 +116,7 @@ static constexpr struct command commands[] = {
 	{ "getfingerprint", PERMISSION_READ, 1, 1, handle_getfingerprint },
 #endif
 	{ "getvol", PERMISSION_READ, 0, 0, handle_getvol },
+	{ "history", PERMISSION_READ, 0, 1, handle_history },
 	{ "idle", PERMISSION_READ, 0, -1, handle_idle },
 	{ "kill", PERMISSION_ADMIN, -1, -1, handle_kill },
 #ifdef ENABLE_DATABASE
@@ -268,6 +269,9 @@ command_available([[maybe_unused]] const Partition &partition,
 	if (StringIsEqual(cmd->cmd, "qobuzinfo"))
 		return IsQobuzDatabaseEnabled();
 #endif
+
+	if (StringIsEqual(cmd->cmd, "history"))
+		return partition.instance.play_history != nullptr;
 
 	if (StringIsEqual(cmd->cmd, "save") ||
 	    StringIsEqual(cmd->cmd, "rm") ||

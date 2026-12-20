@@ -5,6 +5,9 @@
 #include "Request.hxx"
 #include "queue/Playlist.hxx"
 #include "PlaylistPrint.hxx"
+#include "PlayHistory.hxx"
+#include "SongPrint.hxx"
+#include "time/ISO8601.hxx"
 #include "ConsumeMode.hxx"
 #include "SingleMode.hxx"
 #include "client/Client.hxx"
@@ -229,6 +232,27 @@ handle_status(Client &client, [[maybe_unused]] Request args, Response &r)
 		r.Fmt(COMMAND_STATUS_NEXTSONG ": {}\n"
 		      COMMAND_STATUS_NEXTSONGID ": {}\n",
 		      song, playlist.PositionToId(song));
+
+	return CommandResult::OK;
+}
+
+CommandResult
+handle_history(Client &client, Request args, Response &r)
+{
+	const auto *const history = client.GetInstance().play_history.get();
+	if (history == nullptr) {
+		r.Error(ACK_ERROR_NO_EXIST, "No history file");
+		return CommandResult::ERROR;
+	}
+
+	const RangeArg range = args.ParseOptional(0, RangeArg::All());
+
+	history->Read(range, [&r](const PlayHistoryEntry &entry){
+		song_print_info(r, entry.song);
+		r.Fmt("started: {}\n", FormatISO8601(entry.start).c_str());
+		r.Fmt("played: {:.3f}\n",
+		      std::chrono::duration<double>(entry.played).count());
+	});
 
 	return CommandResult::OK;
 }

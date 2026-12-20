@@ -24,6 +24,7 @@
 #endif
 
 static constexpr Domain cache_domain("cache");
+static constexpr Domain play_history_domain("play_history");
 
 Partition::Partition(Instance &_instance,
 		     const char *_name,
@@ -178,7 +179,47 @@ Partition::OnQueueOptionsChanged() noexcept
 void
 Partition::OnQueueSongStarted() noexcept
 {
+	/* it may be the same song again, which nothing else tells */
+	song_started = true;
+
 	EmitIdle(IDLE_PLAYER);
+}
+
+void
+Partition::UpdatePlayHistory(bool shutdown) noexcept
+{
+	const auto *const history = instance.play_history.get();
+	if (history == nullptr)
+		return;
+
+	const auto status = pc.LockGetStatus();
+	const int position = !shutdown && playlist.playing &&
+		status.state != PlayerState::STOP
+		? playlist.GetCurrentPosition()
+		: -1;
+
+	const auto ended = position >= 0
+		? play_tracker.Update(&playlist.queue.Get(position),
+				      playlist.PositionToId(position),
+				      std::exchange(song_started, false),
+				      status.state == PlayerState::PLAY,
+				      status.audio_format,
+				      std::chrono::steady_clock::now(),
+				      std::chrono::system_clock::now())
+		: play_tracker.Update(nullptr, 0, false, false,
+				      AudioFormat::Undefined(),
+				      std::chrono::steady_clock::now(),
+				      std::chrono::system_clock::now());
+	if (!ended)
+		return;
+
+	try {
+		history->Append(*ended);
+	} catch (...) {
+		FmtError(play_history_domain,
+			 "Failed to write the history: {}",
+			 std::current_exception());
+	}
 }
 
 void
@@ -284,6 +325,9 @@ Partition::OnIdleMonitor(unsigned mask) noexcept
 
 	if (mask & (IDLE_PLAYLIST|IDLE_PLAYER|IDLE_MIXER|IDLE_OUTPUT|IDLE_OPTIONS))
 		instance.OnStateModified();
+
+	if (mask & IDLE_PLAYER)
+		UpdatePlayHistory();
 
 #ifdef ENABLE_DBUS
 	if (instance.inhibit_idle && !inhibit_idle_error && (mask & IDLE_PLAYER) != 0) {

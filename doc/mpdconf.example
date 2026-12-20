@@ -49,6 +49,14 @@
 #state_file			"$XDG_STATE_HOME/mpd/state"
 #state_file			"~/.mpd/state"
 #
+# The location of the history file, where MPD writes down each song it has
+# played.  Clients read it with the command "history", e.g. to show which
+# music is played most.  This setting is disabled by default: nothing is
+# remembered.
+#
+#history_file			"$XDG_STATE_HOME/mpd/history"
+#history_file			"~/.mpd/history"
+#
 # The location of the sticker database.  This is a database which
 # manages dynamic information attached to songs.
 #

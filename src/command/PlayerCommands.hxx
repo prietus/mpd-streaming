@@ -29,6 +29,9 @@ CommandResult
 handle_status(Client &client, Request request, Response &response);
 
 CommandResult
+handle_history(Client &client, Request request, Response &response);
+
+CommandResult
 handle_next(Client &client, Request request, Response &response);
 
 CommandResult
