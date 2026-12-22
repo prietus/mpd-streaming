@@ -190,7 +190,12 @@ ParseQobuzAlbumInfo(const nlohmann::json &j)
 	Add(info, "title"sv, GetTitle(j));
 	AddAlbumArtists(info, j);
 	AddName(info, "composer"sv, j, "composer"sv);
-	AddName(info, "label"sv, j, "label"sv);
+	if (const auto *label = GetObject(j, "label"sv);
+	    label != nullptr && !GetName(*label).empty()) {
+		Add(info, "label"sv, GetName(*label));
+		Add(info, "QOBUZ_LABELID"sv, GetId(*label));
+	}
+
 	AddName(info, "genre"sv, j, "genre"sv);
 	Add(info, "date"sv, GetDate(j));
 	Add(info, "type"sv, GetString(j, "release_type"sv));

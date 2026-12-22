@@ -451,6 +451,7 @@ TEST_F(QobuzDatabase, AlbumInfo)
 		  "QOBUZ_ARTISTID: 6760\n"
 		  "composer: Miles Davis\n"
 		  "label: Columbia/Legacy\n"
+		  "QOBUZ_LABELID: 10106072\n"
 		  "genre: Jazz\n"
 		  "date: 1959-08-17\n"
 		  "type: album\n"

@@ -245,6 +245,10 @@ directory, use the ``simple`` plugin with the setting
   not listed) contain the album and the artist with the given id,
   even if they are not favorites of the user, e.g. ``mpc add
   Qobuz/Album/5099749522428``.
+- The directory :file:`Label/ID` (which is not listed either)
+  contains the albums of a label, the newest ones first, but not more
+  than 500 of them; :ref:`qobuzinfo <command_qobuzinfo>` tells the
+  id of the label of an album.
 - The commands ``readpicture`` and ``albumart`` provide the album
   cover.
 - Searching covers the whole Qobuz catalog (but only the first 100

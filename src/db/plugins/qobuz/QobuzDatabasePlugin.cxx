@@ -73,6 +73,7 @@ static constexpr auto ALL = "All"sv;
  */
 static constexpr auto ALBUM = "Album"sv;
 static constexpr auto ARTIST = "Artist"sv;
+static constexpr auto LABEL = "Label"sv;
 
 /**
  * The special directories inside an artist.
@@ -630,12 +631,19 @@ QobuzDatabase::Walk(std::string_view uri, bool recursive,
 			const auto album = catalog.GetAlbum(rest);
 			sink->Add(catalog.GetAlbumTracks({&album, 1}));
 		}
-	} else if (const auto [id, in_artist] = Split(rest, '/');
+	} else if (const auto [id, inside] = Split(rest, '/');
 		   top == ARTIST && IsQobuzId(id)) {
 		/* the name is not needed (and not known) */
 		WalkArtist(fmt::format("{}/{}"sv, ARTIST, id),
 			   QobuzArtist{std::string{id}, {}},
-			   in_artist, recursive, visit_directory, sink);
+			   inside, recursive, visit_directory, sink);
+	} else if (top == LABEL && IsQobuzId(id)) {
+		if (inside.empty() && recursive && sink != nullptr)
+			throw std::runtime_error{"Too many songs; please choose an album"};
+
+		WalkAlbums(fmt::format("{}/{}"sv, LABEL, id),
+			   catalog.GetLabelAlbums(id), true,
+			   inside, recursive, visit_directory, sink);
 	} else if (uri == TRACKS) {
 		if (sink != nullptr)
 			sink->Add(catalog.GetFavoriteTracks());

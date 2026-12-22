@@ -72,6 +72,12 @@ static constexpr std::size_t RELEASES_PAGE_SIZE = 100;
  */
 static constexpr std::size_t MAX_ARTIST_RELEASES = 500;
 
+/**
+ * Do not load more than this number of albums of a label (some have
+ * tens of thousands); Qobuz sends this many in one response.
+ */
+static constexpr std::size_t MAX_LABEL_ALBUMS = 500;
+
 static constexpr std::size_t SEARCH_TRACKS = 100;
 static constexpr std::size_t SEARCH_ALBUMS = 50;
 static constexpr std::size_t SEARCH_ARTISTS = 20;
@@ -540,6 +546,17 @@ CheckId(std::string_view id)
 {
 	if (!IsQobuzId(id))
 		throw std::invalid_argument{"Malformed Qobuz id"};
+}
+
+std::vector<QobuzAlbum>
+QobuzCatalog::GetLabelAlbums(std::string_view label_id)
+{
+	CheckId(label_id);
+
+	return ParseAlbums(LoadItems(fmt::format("label/get?label_id={}&extra=albums"sv,
+						 label_id),
+				     "albums"sv,
+				     MAX_LABEL_ALBUMS, MAX_LABEL_ALBUMS));
 }
 
 std::vector<QobuzAlbum>

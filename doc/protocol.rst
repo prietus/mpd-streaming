@@ -1322,6 +1322,7 @@ remote playlists (absolute URI with a supported scheme).
      artist: Miles Davis
      QOBUZ_ARTISTID: 6760
      label: Columbia/Legacy
+     QOBUZ_LABELID: 10106072
      genre: Jazz
      date: 1959-08-17
      type: album
@@ -1344,9 +1345,11 @@ remote playlists (absolute URI with a supported scheme).
 
     An album has these lines:
 
-    - ``title``, ``composer``, ``label``, ``genre``, ``date``
+    - ``title``, ``composer``, ``genre``, ``date``
     - ``artist``: one of the main artists, followed by its
       ``QOBUZ_ARTISTID``; may be repeated
+    - ``label``, followed by its ``QOBUZ_LABELID``: the directory
+      :file:`Label/ID` of the database contains its albums
     - ``type``: the kind of release as Qobuz calls it, e.g. ``album``
       or ``boxset``
     - ``tracks``, ``discs``: their numbers

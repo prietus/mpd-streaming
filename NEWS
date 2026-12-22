@@ -22,6 +22,7 @@ ver 0.26 (not yet released)
   - qobuz: add command "qobuzinfo" for reviews, credits and biographies
   - qobuz: show (and allow editing) Qobuz playlists as stored playlists
   - qobuz: add commands "qobuzfavorite" for favorite albums, artists and tracks, and "qobuzid"
+  - qobuz: add directory "Label/ID" with the albums of a label, "qobuzinfo" tells its id
   - simple: add setting "qobuz_directory" to combine local music with Qobuz
 * decoder
   - adplug: support seeking

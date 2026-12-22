@@ -214,6 +214,12 @@ public:
 	std::vector<QobuzAlbum> GetArtistReleases(std::string_view artist_id,
 						  QobuzReleaseType type);
 
+	/**
+	 * Returns the albums of a label, the newest ones first; of a
+	 * label with many albums, only those.
+	 */
+	std::vector<QobuzAlbum> GetLabelAlbums(std::string_view label_id);
+
 	QobuzAlbum GetAlbum(std::string_view album_id);
 
 	/**
