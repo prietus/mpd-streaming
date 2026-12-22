@@ -82,9 +82,13 @@ private:
 			throw StopDecoder();
 	}
 
-	void DecodeStream(InputStream &is, const DecoderPlugin &plugin);
-	bool DecodeStream(InputStream &is, std::string_view suffix,
+	void DecodeStream(InputStream &is, std::string_view suffix,
 			  const DecoderPlugin &plugin);
+
+	[[nodiscard]]
+	bool CheckDecodeStream(InputStream &is, std::string_view suffix,
+			       const DecoderPlugin &plugin);
+
 	void DecodeStream(InputStream &is);
 	bool DecodeContainer(std::string_view suffix, const DecoderPlugin &plugin);
 	bool DecodeContainer(std::string_view suffix);
@@ -109,6 +113,7 @@ private:
 
 inline void
 GetChromaprintCommand::DecodeStream(InputStream &input_stream,
+				    std::string_view suffix,
 				    const DecoderPlugin &plugin)
 {
 	assert(plugin.SupportsStreamDecode());
@@ -126,7 +131,7 @@ GetChromaprintCommand::DecodeStream(InputStream &input_stream,
 		plugin.StreamDecode(*this, input_stream);
 	else if (const auto src = memory.Get(this, input_stream);
 		 !src.empty())
-		plugin.MemoryDecode(*this, src);
+		plugin.MemoryDecode(*this, src, suffix);
 }
 
 [[gnu::pure]]
@@ -162,16 +167,16 @@ decoder_check_plugin(const DecoderPlugin &plugin, const InputStream &is,
 }
 
 inline bool
-GetChromaprintCommand::DecodeStream(InputStream &is,
-				    std::string_view suffix,
-				    const DecoderPlugin &plugin)
+GetChromaprintCommand::CheckDecodeStream(InputStream &is,
+					 std::string_view suffix,
+					 const DecoderPlugin &plugin)
 {
 	if (!decoder_check_plugin(plugin, is, suffix))
 		return false;
 
 	ChromaprintDecoderClient::Reset();
 
-	DecodeStream(is, plugin);
+	DecodeStream(is, suffix, plugin);
 	return IsReady();
 }
 
@@ -181,7 +186,7 @@ GetChromaprintCommand::DecodeStream(InputStream &is)
 	const auto suffix = UriGetSuffix(uri);
 
 	for (const auto &plugin : GetEnabledDecoderPlugins()) {
-		if (DecodeStream(is, suffix, plugin))
+		if (CheckDecodeStream(is, suffix, plugin))
 			break;
 	}
 }
@@ -227,7 +232,7 @@ GetChromaprintCommand::DecodeFile(std::string_view suffix, InputStream &is,
 		plugin.FileDecode(*this, path);
 		return IsReady();
 	} else if (plugin.SupportsStreamDecode()) {
-		DecodeStream(is, plugin);
+		DecodeStream(is, suffix, plugin);
 		return IsReady();
 	} else
 		return false;
