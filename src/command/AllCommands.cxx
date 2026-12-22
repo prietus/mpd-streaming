@@ -173,6 +173,8 @@ static constexpr struct command commands[] = {
 	{ "prioid", PERMISSION_PLAYER, 2, -1, handle_prioid },
 	{ "protocol", PERMISSION_NONE, 0, -1, handle_protocol },
 #if defined(ENABLE_DATABASE) && defined(ENABLE_QOBUZ)
+	{ "qobuzfavorite", PERMISSION_CONTROL, 2, 3, handle_qobuzfavorite },
+	{ "qobuzid", PERMISSION_READ, 1, 1, handle_qobuzid },
 	{ "qobuzinfo", PERMISSION_READ, 2, 2, handle_qobuzinfo },
 #endif
 	{ "random", PERMISSION_PLAYER, 1, 1, handle_random },
@@ -266,7 +268,9 @@ command_available([[maybe_unused]] const Partition &partition,
 #endif
 
 #if defined(ENABLE_DATABASE) && defined(ENABLE_QOBUZ)
-	if (StringIsEqual(cmd->cmd, "qobuzinfo"))
+	if (StringIsEqual(cmd->cmd, "qobuzfavorite") ||
+	    StringIsEqual(cmd->cmd, "qobuzid") ||
+	    StringIsEqual(cmd->cmd, "qobuzinfo"))
 		return IsQobuzDatabaseEnabled();
 #endif
 

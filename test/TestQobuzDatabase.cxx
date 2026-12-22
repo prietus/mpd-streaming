@@ -5,6 +5,8 @@
 #include "db/plugins/qobuz/Fetch.hxx"
 #include "db/plugins/qobuz/Info.hxx"
 #include "db/plugins/qobuz/Names.hxx"
+#include "db/plugins/qobuz/Playlists.hxx"
+#include "db/plugins/qobuz/PlaylistWrite.hxx"
 #include "db/plugins/qobuz/Query.hxx"
 #include "input/plugins/QobuzJson.hxx"
 #include "lib/icu/Init.hxx"
@@ -14,10 +16,13 @@
 #include "tag/Builder.hxx"
 #include "tag/Tag.hxx"
 
+#include <fmt/format.h>
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
 #include <array>
+#include <random>
 
 using std::string_view_literals::operator""sv;
 
@@ -583,4 +588,354 @@ TEST_F(QobuzDatabase, TrackInfo)
 		  "performer: (Tonmeister)\n");
 
 	EXPECT_TRUE(ParseQobuzTrackInfo(nlohmann::json::parse("{}")).empty());
+}
+
+TEST_F(QobuzDatabase, PlaylistNames)
+{
+	EXPECT_TRUE(IsQobuzPlaylistName("Qobuz Favorites"sv));
+	EXPECT_TRUE(IsQobuzPlaylistName("Qobuz: Jazz"sv));
+	EXPECT_TRUE(IsQobuzPlaylistName("Qobuz:  "sv));
+
+	EXPECT_FALSE(IsQobuzPlaylistName(""sv));
+	EXPECT_FALSE(IsQobuzPlaylistName("Qobuz: "sv));
+	EXPECT_FALSE(IsQobuzPlaylistName("Qobuz"sv));
+	EXPECT_FALSE(IsQobuzPlaylistName("Qobuz favorites"sv));
+	EXPECT_FALSE(IsQobuzPlaylistName("qobuz: Jazz"sv));
+	EXPECT_FALSE(IsQobuzPlaylistName("Tidal: Jazz"sv));
+	EXPECT_FALSE(IsQobuzPlaylistName("Tidal Favorites"sv));
+	EXPECT_FALSE(IsQobuzPlaylistName("Jazz"sv));
+}
+
+TEST_F(QobuzDatabase, Favorites)
+{
+	EXPECT_EQ(ParseQobuzFavoriteType("album"sv), QobuzFavoriteType::ALBUM);
+	EXPECT_EQ(ParseQobuzFavoriteType("artist"sv), QobuzFavoriteType::ARTIST);
+	EXPECT_EQ(ParseQobuzFavoriteType("track"sv), QobuzFavoriteType::TRACK);
+	EXPECT_FALSE(ParseQobuzFavoriteType("mix"sv));
+	EXPECT_FALSE(ParseQobuzFavoriteType("Album"sv));
+	EXPECT_FALSE(ParseQobuzFavoriteType(""sv));
+
+	const std::array<std::string, 1> one{"5099749522428"};
+	const std::array<std::string, 2> two{"13176083", "13176084"};
+
+	EXPECT_EQ(MakeQobuzFavoriteRequest(QobuzFavoriteType::ALBUM, one, true),
+		  "favorite/create?album_ids=5099749522428");
+	EXPECT_EQ(MakeQobuzFavoriteRequest(QobuzFavoriteType::ARTIST, one, false),
+		  "favorite/delete?artist_ids=5099749522428");
+	EXPECT_EQ(MakeQobuzFavoriteRequest(QobuzFavoriteType::TRACK, two, true),
+		  "favorite/create?track_ids=13176083,13176084");
+	EXPECT_EQ(MakeQobuzFavoriteRequest(QobuzFavoriteType::TRACK, two, false),
+		  "favorite/delete?track_ids=13176083,13176084");
+}
+
+TEST_F(QobuzDatabase, ParsePlaylists)
+{
+	/* "playlist/getUserPlaylists" */
+	const auto response = nlohmann::json::parse(R"({
+		"user": {"id": 1234, "login": "somebody"},
+		"playlists": {"offset": 0, "limit": 500, "total": 3, "items": [
+			{"id": 76338861, "name": "Mine", "owner": {"id": 1234, "name": "somebody"}, "tracks_count": 7},
+			{"id": 5551, "name": "An Introduction", "owner": {"id": 9, "name": "Qobuz"}},
+			{"name": "no id"}
+		]}
+	})");
+
+	const auto playlists = ParseQobuzPlaylists(response);
+	ASSERT_EQ(playlists.size(), 2U);
+	EXPECT_EQ(playlists[0].id, "76338861");
+	EXPECT_EQ(playlists[0].title, "Mine");
+	EXPECT_EQ(playlists[1].id, "5551");
+	EXPECT_EQ(playlists[1].title, "An Introduction");
+
+	EXPECT_ANY_THROW(ParseQobuzPlaylists(nlohmann::json::parse(R"({"status": "error"})")));
+
+	EXPECT_TRUE(MakeQobuzPlaylistsRequest().starts_with("playlist/getUserPlaylists?"sv));
+}
+
+TEST_F(QobuzDatabase, ParsePlaylistEntries)
+{
+	/* "playlist/get" with "extra=tracks"; the same track twice,
+	   and one which is not available */
+	const auto response = nlohmann::json::parse(R"({
+		"id": 76338861, "name": "Mine", "tracks_count": 3,
+		"tracks": {"offset": 0, "limit": 500, "total": 3, "items": [
+			{"id": 13176083, "playlist_track_id": 9001, "position": 1,
+			 "title": "So What", "duration": 547, "streamable": true,
+			 "performer": {"id": 6760, "name": "Miles Davis"},
+			 "album": {"id": "5099749522428", "title": "Kind Of Blue",
+				   "artist": {"id": 6760, "name": "Miles Davis"}}},
+			{"id": 111, "playlist_track_id": 9002, "position": 2,
+			 "title": "Gone", "duration": 1, "streamable": false,
+			 "performer": {"id": 6760, "name": "Miles Davis"},
+			 "album": {"id": "5099749522428", "title": "Kind Of Blue",
+				   "artist": {"id": 6760, "name": "Miles Davis"}}},
+			{"id": 13176083, "playlist_track_id": "9003", "position": 3,
+			 "title": "So What", "duration": 547, "streamable": true,
+			 "performer": {"id": 6760, "name": "Miles Davis"},
+			 "album": {"id": "5099749522428", "title": "Kind Of Blue",
+				   "artist": {"id": 6760, "name": "Miles Davis"}}}
+		]}
+	})");
+
+	const auto entries = ParseQobuzPlaylistEntries(response);
+	ASSERT_EQ(entries.size(), 3U);
+	EXPECT_EQ(entries[0].id, "9001");
+	EXPECT_EQ(entries[0].track_id, "13176083");
+	EXPECT_TRUE(entries[0].visible);
+	EXPECT_EQ(entries[1].id, "9002");
+	EXPECT_EQ(entries[1].track_id, "111");
+	EXPECT_FALSE(entries[1].visible);
+	EXPECT_EQ(entries[2].id, "9003");
+	EXPECT_EQ(entries[2].track_id, "13176083");
+	EXPECT_TRUE(entries[2].visible);
+
+	/* an entry which can not be referred to: nothing may be
+	   modified then, because all positions would be wrong */
+	EXPECT_ANY_THROW(ParseQobuzPlaylistEntries(nlohmann::json::parse(R"({
+		"tracks": {"items": [{"id": 13176083, "streamable": true}]}
+	})")));
+
+	/* an empty playlist */
+	EXPECT_TRUE(ParseQobuzPlaylistEntries(nlohmann::json::parse(R"({
+		"tracks": {"offset": 0, "limit": 500, "total": 0, "items": []}
+	})")).empty());
+}
+
+namespace {
+
+/**
+ * A playlist as Qobuz keeps it, and the requests which modify it; what
+ * these do was observed with the real service.
+ */
+struct FakeQobuzPlaylist {
+	struct Entry {
+		std::string id, track_id;
+	};
+
+	std::vector<Entry> entries;
+
+	unsigned next_id = 9000;
+
+	[[gnu::pure]]
+	static std::string_view GetParameter(std::string_view request,
+					     std::string_view name) noexcept {
+		const std::string key = fmt::format("{}=", name);
+		for (auto i = request.find('?'); i != request.npos;
+		     i = request.find('&', i + 1)) {
+			auto rest = request.substr(i + 1);
+			if (rest.starts_with(key)) {
+				rest.remove_prefix(key.size());
+				return rest.substr(0, rest.find('&'));
+			}
+		}
+
+		ADD_FAILURE() << "no " << name << " in " << request;
+		return {};
+	}
+
+	[[gnu::pure]]
+	static std::vector<std::string> Split(std::string_view s) noexcept {
+		std::vector<std::string> result;
+		while (!s.empty()) {
+			const auto comma = s.find(',');
+			result.emplace_back(s.substr(0, comma));
+			s = comma == s.npos ? std::string_view{} : s.substr(comma + 1);
+		}
+
+		return result;
+	}
+
+	/**
+	 * "playlist/addTracks": at the end.
+	 *
+	 * @return the ids of the new entries
+	 */
+	std::vector<std::string> Add(std::span<const std::string> track_ids) {
+		std::vector<std::string> result;
+		for (const auto &i : track_ids) {
+			entries.push_back({std::to_string(next_id++), i});
+			result.push_back(entries.back().id);
+		}
+
+		return result;
+	}
+
+	void Handle(std::string_view request) {
+		EXPECT_EQ(GetParameter(request, "playlist_id"sv), "42"sv);
+
+		const auto ids = Split(GetParameter(request, "playlist_track_ids"sv));
+		EXPECT_FALSE(ids.empty());
+
+		const auto is_named = [&ids](const Entry &e){
+			return std::find(ids.begin(), ids.end(), e.id) != ids.end();
+		};
+
+		for (const auto &i : ids)
+			EXPECT_EQ(std::count_if(entries.begin(), entries.end(),
+						[&i](const Entry &e){ return e.id == i; }),
+				  1) << request;
+
+		if (request.starts_with("playlist/deleteTracks?"sv)) {
+			std::erase_if(entries, is_named);
+		} else if (request.starts_with("playlist/updateTracksPosition?"sv)) {
+			/* counted from 1, in the list as it is before
+			   the move */
+			const std::size_t before = std::stoul(std::string{GetParameter(request, "insert_before"sv)});
+			ASSERT_GE(before, 1U);
+			ASSERT_LE(before, entries.size() + 1);
+
+			const std::string target = before <= entries.size()
+				? entries[before - 1].id
+				: std::string{};
+			EXPECT_TRUE(std::find(ids.begin(), ids.end(), target) == ids.end());
+
+			std::vector<Entry> moved;
+			for (const auto &i : ids)
+				moved.push_back(*std::find_if(entries.begin(), entries.end(),
+							      [&i](const Entry &e){ return e.id == i; }));
+
+			std::erase_if(entries, is_named);
+			const auto at = std::find_if(entries.begin(), entries.end(),
+						     [&target](const Entry &e){ return e.id == target; });
+			entries.insert(at, moved.begin(), moved.end());
+		} else
+			ADD_FAILURE() << request;
+	}
+
+	std::vector<std::string> GetEntryIds() const {
+		std::vector<std::string> result;
+		for (const auto &i : entries)
+			result.push_back(i.id);
+		return result;
+	}
+
+	std::vector<std::string> GetTrackIds() const {
+		std::vector<std::string> result;
+		for (const auto &i : entries)
+			result.push_back(i.track_id);
+		return result;
+	}
+};
+
+} // anonymous namespace
+
+TEST_F(QobuzDatabase, PlaylistEntries)
+{
+	FakeQobuzPlaylist server;
+	server.Add(std::array<std::string, 5>{"a", "b", "c", "d", "e"});
+
+	QobuzPlaylistEntries entries{server.GetEntryIds()};
+	EXPECT_EQ(entries.size(), 5U);
+
+	/* the last one to the beginning */
+	auto request = entries.Move("42", std::array<std::size_t, 1>{4}, 0);
+	EXPECT_EQ(request, "playlist/updateTracksPosition?playlist_id=42&playlist_track_ids=9004&insert_before=1");
+	server.Handle(request);
+	EXPECT_EQ(server.GetTrackIds(), (std::vector<std::string>{"e", "a", "b", "c", "d"}));
+	EXPECT_EQ(entries.GetIds(), server.GetEntryIds());
+
+	/* a block */
+	request = entries.Move("42", std::array<std::size_t, 2>{3, 4}, 1);
+	EXPECT_EQ(request, "playlist/updateTracksPosition?playlist_id=42&playlist_track_ids=9002,9003&insert_before=2");
+	server.Handle(request);
+	EXPECT_EQ(server.GetTrackIds(), (std::vector<std::string>{"e", "c", "d", "a", "b"}));
+	EXPECT_EQ(entries.GetIds(), server.GetEntryIds());
+
+	/* in any order */
+	request = entries.Remove("42", std::array<std::size_t, 2>{0, 3});
+	EXPECT_EQ(request, "playlist/deleteTracks?playlist_id=42&playlist_track_ids=9004,9000");
+	server.Handle(request);
+	EXPECT_EQ(server.GetTrackIds(), (std::vector<std::string>{"c", "d", "b"}));
+	EXPECT_EQ(entries.GetIds(), server.GetEntryIds());
+
+	/* new ones are added at the end, and then moved */
+	const std::array<std::string, 2> tracks{"x", "y"};
+	entries.Append(server.Add(tracks));
+	EXPECT_EQ(entries.GetIds(), server.GetEntryIds());
+
+	request = entries.MoveLast("42", 2, 1);
+	EXPECT_EQ(request, "playlist/updateTracksPosition?playlist_id=42&playlist_track_ids=9005,9006&insert_before=2");
+	server.Handle(request);
+	EXPECT_EQ(server.GetTrackIds(), (std::vector<std::string>{"c", "x", "y", "d", "b"}));
+	EXPECT_EQ(entries.GetIds(), server.GetEntryIds());
+}
+
+/**
+ * Whatever a client does with a playlist, the requests must leave the
+ * playlist at Qobuz as the client has seen it, with the tracks which
+ * it can not see where they were.
+ */
+TEST_F(QobuzDatabase, PlaylistEditRandom)
+{
+	using Type = TidalPlaylistChange::Type;
+
+	std::mt19937 r{42};
+	const auto random = [&r](std::size_t n){ return std::size_t(r() % n); };
+
+	for (unsigned round = 0; round < 3000; ++round) {
+		FakeQobuzPlaylist server;
+		std::vector<TidalPlaylistEdit::Item> items;
+		std::vector<std::string> client;
+		for (std::size_t i = 0, n = random(12); i < n; ++i) {
+			/* some tracks are in the playlist twice */
+			const auto track_id = std::to_string(random(8));
+			const bool visible = random(5) > 0;
+			server.Add(std::array<std::string, 1>{visible ? track_id : "hidden"});
+			items.push_back({visible ? track_id : "hidden", visible});
+			if (visible)
+				client.push_back(track_id);
+		}
+
+		const std::size_t n_hidden = server.entries.size() - client.size();
+
+		QobuzPlaylistEntries entries{server.GetEntryIds()};
+		TidalPlaylistEdit e{std::move(items)};
+
+		for (std::size_t i = 0, n = random(8); i < n; ++i) {
+			const std::size_t a = random(client.size() + 1);
+			const std::size_t b = a + random(client.size() - a + 1);
+
+			if (random(3) == 0) {
+				const std::vector<std::string> ids{"n" + std::to_string(i), "m"};
+				e.Insert(a, ids);
+				client.insert(std::next(client.begin(), a), ids.begin(), ids.end());
+			} else if (random(2) == 0) {
+				e.Remove(a, b);
+				client.erase(std::next(client.begin(), a), std::next(client.begin(), b));
+			} else {
+				const std::size_t to = random(client.size() - (b - a) + 1);
+				e.Move(a, b, to);
+				const std::vector<std::string> tmp{std::next(client.begin(), a), std::next(client.begin(), b)};
+				client.erase(std::next(client.begin(), a), std::next(client.begin(), b));
+				client.insert(std::next(client.begin(), to), tmp.begin(), tmp.end());
+			}
+		}
+
+		/* what QobuzPlaylistWrite does with each step */
+		for (const auto &c : e.GetChanges(1 + random(5))) {
+			switch (c.type) {
+			case Type::REMOVE:
+				server.Handle(entries.Remove("42", c.indices));
+				break;
+
+			case Type::MOVE:
+				server.Handle(entries.Move("42", c.indices, c.position));
+				break;
+
+			case Type::INSERT:
+				entries.Append(server.Add(c.track_ids));
+				if (c.position + c.track_ids.size() < entries.size())
+					server.Handle(entries.MoveLast("42", c.track_ids.size(),
+								       c.position));
+				break;
+			}
+
+			ASSERT_EQ(entries.GetIds(), server.GetEntryIds());
+		}
+
+		auto result = server.GetTrackIds();
+		EXPECT_EQ(result.size(), client.size() + n_hidden);
+		std::erase(result, "hidden");
+		EXPECT_EQ(result, client);
+	}
 }

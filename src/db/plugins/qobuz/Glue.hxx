@@ -5,7 +5,25 @@
 
 #include "Info.hxx"
 
+#include <string>
 #include <string_view>
+
+class QobuzCatalog;
+
+/**
+ * Identifies something in Qobuz which is shown as a directory.
+ */
+struct QobuzItemId {
+	enum class Type {
+		ALBUM,
+		ARTIST,
+		PLAYLIST,
+	};
+
+	Type type;
+
+	std::string id;
+};
 
 /**
  * Functions for command handlers which need features of Qobuz that are
@@ -16,6 +34,32 @@
  * #OperationPending instead of blocking if #ScopeAllowPending allows
  * it.
  */
+
+/**
+ * @return nullptr if the "qobuz" database is not enabled
+ */
+[[gnu::pure]]
+QobuzCatalog *
+GetQobuzCatalog() noexcept;
+
+/**
+ * Determine what a directory of the database is in Qobuz.
+ *
+ * Throws #DatabaseError if it is not an album, artist or playlist.
+ *
+ * @param uri a URI in the database of MPD, i.e. it includes the name
+ * of the directory in which the "qobuz" database is mounted
+ */
+QobuzItemId
+ResolveQobuzDirectory(std::string_view uri);
+
+/**
+ * Is this the name of a stored playlist which is managed by Qobuz, and
+ * is the "qobuz" database enabled?
+ */
+[[gnu::pure]]
+bool
+IsQobuzPlaylist(std::string_view name) noexcept;
 
 /**
  * Is this the URI of a Qobuz track, and is the "qobuz" database

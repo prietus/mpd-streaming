@@ -75,7 +75,12 @@ Searches include the whole Qobuz catalog, and clients which show covers
 get them from Qobuz.  After changing your favorites in the Qobuz app,
 use the "update" function of the client to see them immediately.
 
-Favorites and playlists can not be modified from MPD yet.
+Your playlists are also stored playlists (`Qobuz: name`), and those
+which you have made can be edited from the client: add, remove and
+move songs, rename them, and save the queue as a new one.  The stored
+playlist `Qobuz Favorites` contains your favorite tracks; adding a song
+to it makes it a favorite.  Clients which know the command
+`qobuzfavorite` can also add and remove favorite albums and artists.
 
 More details are in the [plugin reference](../../doc/plugins.rst)
 (search for "qobuz").

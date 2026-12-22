@@ -18,9 +18,9 @@ Qobuz from any MPD client, alone or together with local music.
 - **Covers and tags**: album covers for clients which show them, and a
   `comment` tag (`TIDAL`, `TIDAL HI-RES`, `QOBUZ`, `QOBUZ HI-RES`) to
   tell these songs from local ones.
-- **Tidal only, for now**: your playlists are stored playlists which
-  can be edited from the client, and favorites can be added and
-  removed.
+- **Playlists and favorites**: your playlists at both services are
+  stored playlists which can be edited from the client, and favorites
+  can be added and removed.
 
 While MPD waits for a streaming service, other clients are not blocked.
 

@@ -5,6 +5,7 @@
 #include "Catalog.hxx"
 #include "Glue.hxx"
 #include "Names.hxx"
+#include "Playlists.hxx"
 #include "Query.hxx"
 #include "db/DatabaseError.hxx"
 #include "db/DatabaseListener.hxx"
@@ -23,11 +24,13 @@
 #include "tag/Builder.hxx"
 #include "util/Domain.hxx"
 #include "util/RecursiveMap.hxx"
+#include "util/ScopeExit.hxx"
 #include "util/StringSplit.hxx"
 #include "Log.hxx"
 
 #include <fmt/format.h>
 
+#include <optional>
 #include <algorithm>
 #include <functional>
 #include <set>
@@ -174,12 +177,24 @@ class QobuzDatabase final : public Database {
 	 */
 	const bool mounted;
 
+	/**
+	 * The directory of the other database in which this one is
+	 * mounted; empty if it is not.
+	 */
+	const std::string mount_point;
+
+	/**
+	 * While Resolve() runs: Walk() stores here what the directory
+	 * is.
+	 */
+	mutable std::optional<QobuzItemId> *resolving = nullptr;
+
 public:
 	QobuzDatabase(EventLoop &event_loop, DatabaseListener &_listener,
-		      bool _mounted) noexcept
+		      bool _mounted, std::string_view _mount_point={}) noexcept
 		:Database(qobuz_db_plugin), listener(_listener),
 		 catalog(event_loop),
-		 mounted(_mounted) {
+		 mounted(_mounted), mount_point(_mount_point) {
 		if (global_qobuz_database == nullptr)
 			global_qobuz_database = this;
 	}
@@ -240,7 +255,21 @@ public:
 	void Prefetch(const DatabaseSelection &selection,
 		      bool want_songs) const;
 
+	/**
+	 * Implements ResolveQobuzDirectory().
+	 */
+	QobuzItemId Resolve(std::string_view uri) const;
+
 private:
+	/**
+	 * Tell Resolve() what the directory is which Walk() has
+	 * found.
+	 */
+	void Found(QobuzItemId::Type type, std::string_view id) const {
+		if (resolving != nullptr)
+			resolving->emplace(QobuzItemId{type, std::string{id}});
+	}
+
 	void DoVisit(const DatabaseSelection &selection,
 		     const VisitDirectory &visit_directory,
 		     const VisitSong &visit_song) const;
@@ -409,6 +438,7 @@ QobuzDatabase::WalkAlbums(std::string_view parent,
 
 	if (!name.empty()) {
 		const auto &album = FindName(albums, std::span<const std::string>{names}, name);
+		Found(QobuzItemId::Type::ALBUM, album.id);
 		if (sink != nullptr)
 			sink->Add(catalog.GetAlbumTracks({&album, 1}));
 		return;
@@ -427,6 +457,12 @@ QobuzDatabase::WalkArtist(std::string_view path, const QobuzArtist &artist,
 			  const VisitDirectory &visit_directory,
 			  SongSink *sink) const
 {
+	if (resolving != nullptr && rest.empty()) {
+		/* the albums are not needed */
+		Found(QobuzItemId::Type::ARTIST, artist.id);
+		return;
+	}
+
 	const auto [first, name] = Split(rest, '/');
 
 	for (const auto &[directory, type] : artist_directories) {
@@ -464,6 +500,7 @@ QobuzDatabase::WalkPlaylists(std::string_view parent,
 		const auto &playlist = FindName(playlists,
 						std::span<const std::string>{names},
 						name);
+		Found(QobuzItemId::Type::PLAYLIST, playlist.id);
 		if (sink != nullptr)
 			sink->AddPlaylist(catalog.GetPlaylistTracks(playlist.id));
 		return;
@@ -588,6 +625,7 @@ QobuzDatabase::Walk(std::string_view uri, bool recursive,
 		WalkPlaylists(PLAYLISTS, catalog.GetPlaylists(),
 			      rest, recursive, visit_directory, sink);
 	} else if (top == ALBUM && IsQobuzId(rest)) {
+		Found(QobuzItemId::Type::ALBUM, rest);
 		if (sink != nullptr) {
 			const auto album = catalog.GetAlbum(rest);
 			sink->Add(catalog.GetAlbumTracks({&album, 1}));
@@ -603,6 +641,33 @@ QobuzDatabase::Walk(std::string_view uri, bool recursive,
 			sink->Add(catalog.GetFavoriteTracks());
 	} else
 		ThrowNotFound("No such directory");
+}
+
+QobuzItemId
+QobuzDatabase::Resolve(std::string_view uri) const
+{
+	if (!mount_point.empty()) {
+		if (!uri.starts_with(mount_point))
+			ThrowNotFound("Not a directory of Qobuz");
+
+		uri.remove_prefix(mount_point.size());
+		if (!uri.starts_with('/'))
+			ThrowNotFound("Not a directory of Qobuz");
+
+		uri.remove_prefix(1);
+	}
+
+	std::optional<QobuzItemId> result;
+
+	resolving = &result;
+	AtScopeExit(this) { resolving = nullptr; };
+
+	Walk(uri, false, {}, nullptr);
+
+	if (!result)
+		ThrowNotFound("Not an album, artist or playlist");
+
+	return std::move(*result);
 }
 
 void
@@ -986,15 +1051,41 @@ const DatabasePlugin qobuz_db_plugin = {
 };
 
 DatabasePtr
-CreateMountedQobuzDatabase(EventLoop &event_loop, DatabaseListener &listener)
+CreateMountedQobuzDatabase(EventLoop &event_loop, DatabaseListener &listener,
+			   std::string_view mount_point)
 {
-	return std::make_unique<QobuzDatabase>(event_loop, listener, true);
+	return std::make_unique<QobuzDatabase>(event_loop, listener, true,
+					       mount_point);
 }
 
 void
 PrefetchQobuzDatabase(const Database &db, const DatabaseSelection &selection)
 {
 	static_cast<const QobuzDatabase &>(db).Prefetch(selection, true);
+}
+
+QobuzCatalog *
+GetQobuzCatalog() noexcept
+{
+	return global_qobuz_database != nullptr
+		? &global_qobuz_database->GetCatalog()
+		: nullptr;
+}
+
+QobuzItemId
+ResolveQobuzDirectory(std::string_view uri)
+{
+	if (global_qobuz_database == nullptr)
+		ThrowNotFound("No Qobuz database");
+
+	return global_qobuz_database->Resolve(uri);
+}
+
+bool
+IsQobuzPlaylist(std::string_view name) noexcept
+{
+	return global_qobuz_database != nullptr &&
+		IsQobuzPlaylistName(name);
 }
 
 bool

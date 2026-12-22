@@ -22,9 +22,12 @@ extern const DatabasePlugin qobuz_db_plugin;
  * other database to be used.
  *
  * @param event_loop the main #EventLoop
+ * @param mount_point the name of the directory in which the other
+ * database shows this one
  */
 DatabasePtr
-CreateMountedQobuzDatabase(EventLoop &event_loop, DatabaseListener &listener);
+CreateMountedQobuzDatabase(EventLoop &event_loop, DatabaseListener &listener,
+			   std::string_view mount_point);
 
 /**
  * Throw #OperationPending if visiting the selected songs needs data

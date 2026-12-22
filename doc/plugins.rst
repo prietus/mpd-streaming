@@ -296,6 +296,34 @@ refer to exactly one of them:
 The command :ref:`qobuzinfo <command_qobuzinfo>` tells what else Qobuz
 knows about an album (e.g. its review, awards and booklet), an artist
 (the biography and similar artists) or a track (who has played what).
+``qobuzfavorite add album ID`` (or ``artist``, ``track``) makes one of
+them a favorite of the user, see :ref:`qobuzfavorite
+<command_qobuzfavorite>`, and ``qobuzid URI`` tells the id of the
+album, artist or playlist which a directory shows, see :ref:`qobuzid
+<command_qobuzid>`.
+
+The user's playlists are also available as stored playlists; their
+names begin with ``Qobuz:`` and a space. Those which the user has made
+can be modified with the usual commands (``playlistadd``,
+``playlistdelete``, ``playlistmove``, ``playlistclear``, ``save``,
+``rename``), and new ones can be created; they are private. These
+commands modify the playlist in the user's Qobuz account:
+
+- Only songs from Qobuz can be added, and the playlists of others
+  which the user has subscribed to are read-only.
+- Consecutive modifications of one playlist in a command list are sent
+  to Qobuz together. If one of the commands fails, none of them is
+  applied.
+- Qobuz does not tell whether a playlist was modified by another
+  program since it was loaded. Songs are removed and moved by what
+  they are and not by where they are, so the wrong song is never
+  removed, but a song may end up in another place than intended.
+- ``rm`` only deletes empty playlists, because some clients implement
+  "overwrite" by deleting the old playlist first.
+
+The stored playlist ``Qobuz Favorites`` contains the favorite tracks,
+the newest first; adding or removing songs changes the user's
+favorites. It can not be reordered, cleared, renamed or deleted.
 
 Nothing is stored on disk, but responses are cached in memory: those
 which depend on the user's account, Qobuz's lists and search results

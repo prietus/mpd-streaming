@@ -1263,6 +1263,50 @@ remote playlists (absolute URI with a supported scheme).
     - ``text``: one line; repeated for each line, and empty between
       the stanzas
 
+.. _command_qobuzfavorite:
+
+:command:`qobuzfavorite list {TYPE}`
+    Shows the ids of the favorites of the Qobuz user (only
+    available with the :ref:`Qobuz database plugin
+    <qobuz_database>`).  ``TYPE`` is ``album``, ``artist`` or
+    ``track``.  Example::
+
+     qobuzfavorite list album
+     QOBUZ_ALBUMID: 5099749522428
+     QOBUZ_ALBUMID: 0886444350747
+     OK
+
+    Artists are shown as ``QOBUZ_ARTISTID`` and tracks as ``file``
+    (like in :ref:`listplaylist <command_listplaylist>`).
+
+:command:`qobuzfavorite add {TYPE} {ID}`
+    Adds the album, artist or track with this id (see the tags
+    ``qobuz_albumid`` and ``qobuz_artistid``, and :ref:`qobuzid
+    <command_qobuzid>`) to the favorites of the
+    Qobuz user; a track may also be given as its URI
+    (``qobuz://track/ID``).
+
+:command:`qobuzfavorite delete {TYPE} {ID}`
+    Removes it from the favorites.
+
+    The favorite albums and artists are directories of the database,
+    therefore changing them emits the ``database`` idle event; the
+    favorite tracks are the stored playlist ``Qobuz Favorites``.
+
+.. _command_qobuzid:
+
+:command:`qobuzid {URI}`
+    Tells what the directory ``URI`` of the :ref:`Qobuz database
+    plugin <qobuz_database>` is: the response is one of
+    ``QOBUZ_ALBUMID``, ``QOBUZ_ARTISTID`` or ``QOBUZ_PLAYLISTID``
+    with the id.  Example::
+
+     qobuzid "Qobuz/Discover/Press awards/Kind Of Blue - Miles Davis"
+     QOBUZ_ALBUMID: 5099749522428
+     OK
+
+    Other directories (e.g. lists of albums) are not found.
+
 .. _command_qobuzinfo:
 
 :command:`qobuzinfo {TYPE} {ID}`

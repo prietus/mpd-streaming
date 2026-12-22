@@ -189,11 +189,20 @@ ParseArtists(std::span<const nlohmann::json> items)
 	return artists;
 }
 
+/**
+ * @param user_id the id of the user, to find out which playlists are
+ * their own; empty if that does not matter
+ */
 static std::vector<QobuzPlaylist>
-ParsePlaylists(std::span<const nlohmann::json> items)
+ParsePlaylists(std::span<const nlohmann::json> items,
+	       std::string_view user_id={})
 {
-	auto playlists = ParseItems(items, [](const auto &j){
-		return QobuzPlaylist{GetId(j), std::string{GetString(j, "name"sv)}};
+	auto playlists = ParseItems(items, [user_id](const auto &j){
+		QobuzPlaylist playlist{GetId(j), std::string{GetString(j, "name"sv)}};
+		if (const auto *owner = GetObject(j, "owner"sv);
+		    owner != nullptr && !user_id.empty())
+			playlist.own = GetId(*owner) == user_id;
+		return playlist;
 	});
 	std::erase_if(playlists, [](const auto &i){
 		return !IsQobuzId(i.id);
@@ -409,11 +418,34 @@ QobuzCatalog::GetFavoriteTracks()
 				     "tracks"sv, PAGE_SIZE, MAX_ITEMS));
 }
 
+static constexpr auto PLAYLISTS_PATH = "playlist/getUserPlaylists"sv;
+
+std::string
+MakeQobuzPlaylistsRequest() noexcept
+{
+	return MakePagePath(PLAYLISTS_PATH, PAGE_SIZE, 0);
+}
+
+std::vector<QobuzPlaylist>
+ParseQobuzPlaylists(const nlohmann::json &response)
+{
+	return ParsePlaylists(GetItems(response, "playlists"sv));
+}
+
 std::vector<QobuzPlaylist>
 QobuzCatalog::GetPlaylists()
 {
-	return ParsePlaylists(LoadItems("playlist/getUserPlaylists"sv,
-					"playlists"sv, PAGE_SIZE, MAX_ITEMS));
+	const auto items = LoadItems(PLAYLISTS_PATH, "playlists"sv,
+				     PAGE_SIZE, MAX_ITEMS);
+
+	/* each page tells who the user is; the first one is in the
+	   cache now */
+	std::string user_id;
+	const auto first = Load(MakeQobuzPlaylistsRequest());
+	if (const auto *user = GetObject(first, "user"sv))
+		user_id = GetId(*user);
+
+	return ParsePlaylists(items, user_id);
 }
 
 /**
@@ -621,6 +653,72 @@ QobuzCatalog::GetPlaylistTracks(std::string_view playlist_id)
 	return ParseTracks(LoadItems(fmt::format("playlist/get?playlist_id={}&extra=tracks"sv,
 						 playlist_id),
 				     "tracks"sv, PAGE_SIZE, MAX_ITEMS));
+}
+
+/**
+ * The id of an entry of a playlist is a number, but numbers in other
+ * objects of this API have become strings before.
+ */
+static std::string
+GetEntryId(const nlohmann::json &j)
+{
+	const auto i = j.find("playlist_track_id"sv);
+	if (i == j.end())
+		return {};
+
+	if (i->is_string())
+		return i->get<std::string>();
+
+	if (i->is_number_integer())
+		return std::to_string(i->get<std::int64_t>());
+
+	return {};
+}
+
+static std::vector<QobuzPlaylistEntry>
+ParseEntries(std::span<const nlohmann::json> items)
+{
+	std::vector<QobuzPlaylistEntry> result;
+	result.reserve(items.size());
+
+	for (const auto &i : items) {
+		QobuzPlaylistEntry entry{GetEntryId(i), GetId(i), false};
+		if (!IsQobuzId(entry.id))
+			/* without this, the entry cannot be referred
+			   to, and all positions would be wrong */
+			throw std::runtime_error{"Malformed playlist from Qobuz"};
+
+		/* exactly the tracks which ParseTracks() keeps */
+		if (IsStreamable(i)) {
+			try {
+				ParseTrack(i);
+				entry.visible = true;
+			} catch (...) {
+			}
+		}
+
+		result.emplace_back(std::move(entry));
+	}
+
+	return result;
+}
+
+std::vector<QobuzPlaylistEntry>
+ParseQobuzPlaylistEntries(const nlohmann::json &response)
+{
+	return ParseEntries(GetItems(response, "tracks"sv));
+}
+
+std::vector<QobuzPlaylistEntry>
+QobuzCatalog::GetPlaylistEntries(std::string_view playlist_id)
+{
+	CheckId(playlist_id);
+
+	/* the same request as in GetPlaylistTracks(), which is in the
+	   cache if a client has just looked at the playlist */
+	return ParseEntries(LoadItems(fmt::format("playlist/get?playlist_id={}&extra=tracks"sv,
+						  playlist_id),
+				      "tracks"sv, PAGE_SIZE, MAX_ITEMS));
 }
 
 QobuzTrack

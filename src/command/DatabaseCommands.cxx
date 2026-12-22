@@ -4,6 +4,7 @@
 #include "DatabaseCommands.hxx"
 #include "PositionArg.hxx"
 #include "Request.hxx"
+#include "QobuzCommands.hxx"
 #include "TidalPlaylistCommands.hxx"
 #include "Partition.hxx"
 #include "Instance.hxx"
@@ -13,8 +14,9 @@
 #include "db/DatabasePrint.hxx"
 #include "db/Count.hxx"
 #include "db/Selection.hxx"
+#include "db/plugins/qobuz/Glue.hxx"
 #include "db/plugins/tidal/Glue.hxx"
-#include "input/Features.h" // for ENABLE_TIDAL
+#include "input/Features.h" // for ENABLE_TIDAL, ENABLE_QOBUZ
 #include "protocol/RangeArg.hxx"
 #include "client/Client.hxx"
 #include "client/Response.hxx"
@@ -222,6 +224,11 @@ handle_searchaddpl(Client &client, Request args, Response &)
 #ifdef ENABLE_TIDAL
 	if (IsTidalPlaylist(playlist))
 		return TidalPlaylistAdd(client, playlist, selection, position);
+#endif
+
+#ifdef ENABLE_QOBUZ
+	if (IsQobuzPlaylist(playlist))
+		return QobuzPlaylistAdd(client, playlist, selection, position);
 #endif
 
 	const Database &db = client.GetDatabaseOrThrow();

@@ -4,6 +4,7 @@
 #include "PlaylistCommands.hxx"
 #include "PositionArg.hxx"
 #include "Request.hxx"
+#include "QobuzCommands.hxx"
 #include "TidalPlaylistCommands.hxx"
 #include "Instance.hxx"
 #include "db/Features.hxx" // for ENABLE_DATABASE
@@ -11,8 +12,10 @@
 #include "db/Selection.hxx"
 #include "db/DatabasePlaylist.hxx"
 #include "db/DatabaseSong.hxx"
+#include "db/plugins/qobuz/Glue.hxx"
+#include "db/plugins/qobuz/Playlists.hxx"
 #include "db/plugins/tidal/Glue.hxx"
-#include "input/Features.h" // for ENABLE_TIDAL
+#include "input/Features.h" // for ENABLE_TIDAL, ENABLE_QOBUZ
 #include "PlaylistSave.hxx"
 #include "PlaylistFile.hxx"
 #include "PlaylistError.hxx"
@@ -76,6 +79,11 @@ handle_save(Client &client, Request args, [[maybe_unused]] Response &r)
 #if defined(ENABLE_DATABASE) && defined(ENABLE_TIDAL)
 	if (IsTidalPlaylist(args.front()))
 		return TidalPlaylistSave(client, args.front(), mode);
+#endif
+
+#if defined(ENABLE_DATABASE) && defined(ENABLE_QOBUZ)
+	if (IsQobuzPlaylist(args.front()))
+		return QobuzPlaylistSave(client, args.front(), mode);
 #endif
 
 	spl_save_playlist(client.GetInstance().GetStoredPlaylistsOrThrow(),
@@ -224,6 +232,11 @@ handle_rm([[maybe_unused]] Client &client, Request args, [[maybe_unused]] Respon
 		return TidalPlaylistRemove(client, name);
 #endif
 
+#if defined(ENABLE_DATABASE) && defined(ENABLE_QOBUZ)
+	if (IsQobuzPlaylist(name))
+		return QobuzPlaylistRemove(client, name);
+#endif
+
 	auto &instance = client.GetInstance();
 
 	spl_delete(instance.GetStoredPlaylistsOrThrow(), name);
@@ -243,6 +256,11 @@ handle_rename([[maybe_unused]] Client &client, Request args, [[maybe_unused]] Re
 		return TidalPlaylistRename(client, old_name, new_name);
 #endif
 
+#if defined(ENABLE_DATABASE) && defined(ENABLE_QOBUZ)
+	if (IsQobuzPlaylist(old_name) || IsQobuzPlaylist(new_name))
+		return QobuzPlaylistRename(client, old_name, new_name);
+#endif
+
 	spl_rename(client.GetInstance().GetStoredPlaylistsOrThrow(), old_name, new_name);
 	return CommandResult::OK;
 }
@@ -257,6 +275,11 @@ handle_playlistdelete([[maybe_unused]] Client &client,
 #if defined(ENABLE_DATABASE) && defined(ENABLE_TIDAL)
 	if (IsTidalPlaylist(name))
 		return TidalPlaylistDelete(client, name, range);
+#endif
+
+#if defined(ENABLE_DATABASE) && defined(ENABLE_QOBUZ)
+	if (IsQobuzPlaylist(name))
+		return QobuzPlaylistDelete(client, name, range);
 #endif
 
 	PlaylistFileEditor editor{
@@ -289,6 +312,11 @@ handle_playlistmove([[maybe_unused]] Client &client,
 		return TidalPlaylistMove(client, name, from, to);
 #endif
 
+#if defined(ENABLE_DATABASE) && defined(ENABLE_QOBUZ)
+	if (IsQobuzPlaylist(name) && from.IsWellFormed())
+		return QobuzPlaylistMove(client, name, from, to);
+#endif
+
 	if (from.IsEmpty() || from.start == to)
 		/* this doesn't check whether the playlist exists, but
 		   what the hell.. */
@@ -314,6 +342,11 @@ handle_playlistclear([[maybe_unused]] Client &client,
 #if defined(ENABLE_DATABASE) && defined(ENABLE_TIDAL)
 	if (IsTidalPlaylist(name))
 		return TidalPlaylistClear(client, name);
+#endif
+
+#if defined(ENABLE_DATABASE) && defined(ENABLE_QOBUZ)
+	if (IsQobuzPlaylist(name))
+		return QobuzPlaylistClear(client, name);
 #endif
 
 	spl_clear(client.GetInstance().GetStoredPlaylistsOrThrow(), name);
@@ -375,6 +408,14 @@ handle_playlistadd(Client &client, Request args, [[maybe_unused]] Response &r)
 					: UINT_MAX);
 #endif
 
+#if defined(ENABLE_DATABASE) && defined(ENABLE_QOBUZ)
+	if (IsQobuzPlaylist(playlist))
+		return QobuzPlaylistAdd(client, playlist, uri,
+					args.size() >= 3
+					? args.ParseUnsigned(2)
+					: UINT_MAX);
+#endif
+
 	if (args.size() >= 3)
 		return handle_playlistadd_position(client, playlist, uri,
 						   args.ParseUnsigned(2), r);
@@ -404,6 +445,21 @@ CommandResult
 handle_listplaylists(Client &client, [[maybe_unused]] Request args,
 		     Response &r)
 {
+#if defined(ENABLE_DATABASE) && defined(ENABLE_QOBUZ)
+	/* this must be done before anything is printed, because it
+	   may be suspended */
+	std::vector<std::string> qobuz_playlists;
+	if (auto *catalog = GetQobuzCatalog()) {
+		try {
+			qobuz_playlists = ListQobuzPlaylists(*catalog);
+		} catch (const std::exception &) {
+			/* don't hide the local playlists */
+			LogError(std::current_exception(),
+				 "Failed to load the list of Qobuz playlists");
+		}
+	}
+#endif
+
 #if defined(ENABLE_DATABASE) && defined(ENABLE_TIDAL)
 	/* this must be done first, because it may be suspended */
 	if (GetTidalCatalog() != nullptr) {
@@ -415,6 +471,11 @@ handle_listplaylists(Client &client, [[maybe_unused]] Request args,
 				 "Failed to load the list of Tidal playlists");
 		}
 	}
+#endif
+
+#if defined(ENABLE_DATABASE) && defined(ENABLE_QOBUZ)
+	for (const auto &i : qobuz_playlists)
+		r.Fmt("playlist: {}\n", i);
 #endif
 
 	print_spl_list(r, ListPlaylistFiles(client.GetInstance().GetStoredPlaylistsOrThrow()));

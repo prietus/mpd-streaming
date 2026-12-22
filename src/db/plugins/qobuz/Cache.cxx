@@ -34,6 +34,16 @@ GetExpiry(std::string_view path, const QobuzFetchResult &result) noexcept
 	return SHORT_EXPIRY;
 }
 
+void
+QobuzResponseCache::Forget(std::string_view prefix) noexcept
+{
+	for (auto i = map.lower_bound(prefix);
+	     i != map.end() && std::string_view{i->first}.starts_with(prefix);) {
+		size -= i->second.body.size();
+		i = map.erase(i);
+	}
+}
+
 const QobuzResponseCache::Item *
 QobuzResponseCache::Find(std::string_view path,
 			 Clock::time_point now) const noexcept

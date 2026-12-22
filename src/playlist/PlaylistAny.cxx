@@ -8,12 +8,18 @@
 #include "SongEnumerator.hxx"
 #include "MemorySongEnumerator.hxx"
 #include "db/Features.hxx" // for ENABLE_DATABASE
-#include "input/Features.h" // for ENABLE_TIDAL
+#include "input/Features.h" // for ENABLE_TIDAL, ENABLE_QOBUZ
 
 #if defined(ENABLE_DATABASE) && defined(ENABLE_TIDAL)
 #include "db/plugins/tidal/Catalog.hxx"
 #include "db/plugins/tidal/Glue.hxx"
 #include "db/plugins/tidal/Playlists.hxx"
+#endif
+
+#if defined(ENABLE_DATABASE) && defined(ENABLE_QOBUZ)
+#include "db/plugins/qobuz/Catalog.hxx"
+#include "db/plugins/qobuz/Glue.hxx"
+#include "db/plugins/qobuz/Playlists.hxx"
 #endif
 
 #include <utility> // for std::unreachable()
@@ -26,6 +32,22 @@ OpenTidalPlaylist(std::string_view name)
 	std::forward_list<DetachedSong> songs;
 	auto i = songs.before_begin();
 	for (auto &track : LoadTidalPlaylist(*GetTidalCatalog(), name))
+		i = songs.emplace_after(i, std::move(track.uri),
+					std::move(track.tag));
+
+	return std::make_unique<MemorySongEnumerator>(std::move(songs));
+}
+
+#endif
+
+#if defined(ENABLE_DATABASE) && defined(ENABLE_QOBUZ)
+
+static std::unique_ptr<SongEnumerator>
+OpenQobuzPlaylist(std::string_view name)
+{
+	std::forward_list<DetachedSong> songs;
+	auto i = songs.before_begin();
+	for (auto &track : LoadQobuzPlaylist(*GetQobuzCatalog(), name))
 		i = songs.emplace_after(i, std::move(track.uri),
 					std::move(track.tag));
 
@@ -53,6 +75,11 @@ playlist_open_any(const LocatedUri &located_uri,
 #if defined(ENABLE_DATABASE) && defined(ENABLE_TIDAL)
 		if (IsTidalPlaylist(located_uri.canonical_uri))
 			return OpenTidalPlaylist(located_uri.canonical_uri);
+#endif
+
+#if defined(ENABLE_DATABASE) && defined(ENABLE_QOBUZ)
+		if (IsQobuzPlaylist(located_uri.canonical_uri))
+			return OpenQobuzPlaylist(located_uri.canonical_uri);
 #endif
 
 		return playlist_mapper_open(located_uri.canonical_uri,

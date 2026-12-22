@@ -32,7 +32,6 @@ if enable_tidal
     'tidal/Info.cxx',
     'tidal/Names.cxx',
     'tidal/PendingFetch.cxx',
-    'tidal/PlaylistEdit.cxx',
     'tidal/Playlists.cxx',
     'tidal/PlaylistWrite.cxx',
     'tidal/Query.cxx',
@@ -50,10 +49,17 @@ if enable_qobuz
     'qobuz/Info.cxx',
     'qobuz/Names.cxx',
     'qobuz/PendingFetch.cxx',
+    'qobuz/Playlists.cxx',
+    'qobuz/PlaylistWrite.cxx',
     'qobuz/Query.cxx',
     'qobuz/QobuzDatabasePlugin.cxx',
   ]
   qobuz_db_deps += [input_glue_dep, curl_dep, nlohmann_json_dep, song_dep]
+endif
+
+if enable_tidal or enable_qobuz
+  # both edit the playlists of their service with this class
+  db_plugins_sources += 'tidal/PlaylistEdit.cxx'
 endif
 
 libmpdclient_dep = dependency('libmpdclient', version: '>= 2.15', required: get_option('libmpdclient'))

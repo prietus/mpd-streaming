@@ -43,6 +43,33 @@ struct QobuzAlbum {
 
 struct QobuzPlaylist {
 	std::string id, title;
+
+	/**
+	 * Does it belong to the user?  Only set by
+	 * QobuzCatalog::GetPlaylists().
+	 */
+	bool own = false;
+};
+
+/**
+ * One entry of a playlist.  The same track may be in a playlist more
+ * than once.
+ */
+struct QobuzPlaylistEntry {
+	/**
+	 * Identifies this entry in its playlist
+	 * ("playlist_track_id").
+	 */
+	std::string id;
+
+	std::string track_id;
+
+	/**
+	 * Is it one of the tracks returned by
+	 * QobuzCatalog::GetPlaylistTracks()?  The other ones cannot
+	 * be played.
+	 */
+	bool visible;
 };
 
 /**
@@ -86,6 +113,31 @@ std::string_view
 ParseQobuzTrackUri(std::string_view uri) noexcept;
 
 /**
+ * The request for the first page of the user's playlists, as
+ * QobuzCatalog::GetPlaylists() sends it.
+ */
+std::string
+MakeQobuzPlaylistsRequest() noexcept;
+
+/**
+ * Parse one page of the user's playlists.  QobuzPlaylist::own is not
+ * set.
+ *
+ * Throws on error.
+ */
+std::vector<QobuzPlaylist>
+ParseQobuzPlaylists(const nlohmann::json &response);
+
+/**
+ * Parse the entries in one page of a playlist: the response to
+ * "playlist/get" with "extra=tracks".
+ *
+ * Throws on error.
+ */
+std::vector<QobuzPlaylistEntry>
+ParseQobuzPlaylistEntries(const nlohmann::json &response);
+
+/**
  * Provides the Qobuz catalogue and the user's collection.  Responses
  * are cached.
  *
@@ -110,6 +162,14 @@ public:
 	explicit QobuzCatalog(EventLoop &_event_loop) noexcept;
 
 	~QobuzCatalog() noexcept;
+
+	EventLoop &GetEventLoop() const noexcept {
+		return event_loop;
+	}
+
+	const std::shared_ptr<QobuzResponseCache> &GetCache() const noexcept {
+		return cache;
+	}
 
 	/**
 	 * Discard all cached responses.
@@ -163,6 +223,12 @@ public:
 	std::vector<QobuzTrack> GetAlbumTracks(std::span<const QobuzAlbum> albums);
 
 	std::vector<QobuzTrack> GetPlaylistTracks(std::string_view playlist_id);
+
+	/**
+	 * Returns all entries of a playlist, including the ones which
+	 * cannot be played.
+	 */
+	std::vector<QobuzPlaylistEntry> GetPlaylistEntries(std::string_view playlist_id);
 
 	QobuzTrack GetTrack(std::string_view track_id);
 

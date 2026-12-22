@@ -59,6 +59,13 @@ public:
 	}
 
 	/**
+	 * Discard all items whose path begins with the given string,
+	 * because they may be obsolete.  This invalidates all
+	 * pointers returned by Find().
+	 */
+	void Forget(std::string_view prefix) noexcept;
+
+	/**
 	 * @return nullptr if there is no such item or if it has
 	 * expired
 	 */

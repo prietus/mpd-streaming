@@ -217,7 +217,8 @@ void
 SimpleDatabase::MountQobuz()
 {
 #ifdef ENABLE_QOBUZ
-	auto db = CreateMountedQobuzDatabase(*main_event_loop, *listener);
+	auto db = CreateMountedQobuzDatabase(*main_event_loop, *listener,
+					     qobuz_directory);
 	db->Open();
 	Mount(qobuz_directory.c_str(), std::move(db));
 #else

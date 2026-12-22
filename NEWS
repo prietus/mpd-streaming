@@ -20,6 +20,8 @@ ver 0.26 (not yet released)
   - qobuz: new plugin to browse and search Qobuz
   - qobuz: add tags "QOBUZ_ALBUMID" and "QOBUZ_ARTISTID"
   - qobuz: add command "qobuzinfo" for reviews, credits and biographies
+  - qobuz: show (and allow editing) Qobuz playlists as stored playlists
+  - qobuz: add commands "qobuzfavorite" for favorite albums, artists and tracks, and "qobuzid"
   - simple: add setting "qobuz_directory" to combine local music with Qobuz
 * decoder
   - adplug: support seeking
