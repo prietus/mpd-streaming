@@ -115,6 +115,48 @@ instead.
 Restart MPD, and the directories `Tidal` and `Qobuz` appear in your
 client.
 
+### Listening statistics
+
+MPD forgets what it has played, unless it gets a place to write it
+down.  Add this line to `mpd.conf` (outside of all blocks) and restart
+MPD:
+
+    history_file "~/.config/mpd/history"
+
+From then on, each song which is played is added to this file: when it
+started, for how long it played, and its tags.  Clients which show
+statistics (the most played artists, albums and songs) read it with
+the command `history`; without this setting, they have nothing to
+show.  The directory must exist and MPD must be allowed to write to
+it.  To forget everything, delete the file.
+
+### ncmpcpp: tell streamed songs from local ones
+
+Each song from a streaming service has a `comment` tag which names the
+service: `TIDAL`, `TIDAL HI-RES`, `QOBUZ` or `QOBUZ HI-RES`.  Local
+songs have none.  An unmodified
+[ncmpcpp](https://github.com/ncmpcpp/ncmpcpp) shows it as a colored
+mark next to each song with these lines in `~/.config/ncmpcpp/config`:
+
+    # "%C" is the comment tag; "$6" switches to magenta, "$9" back
+    song_list_format = "{%a - }{%t}|{$8%f$9}$R{ $6[%C]$9 }{$3%l$9}"
+    song_library_format = "{%n - }{%t}|{%f}$R{ $6[%C]$9}"
+
+    # the same as a column called "Source", for the view with columns
+    song_columns_list_format = "(18)[]{a} (6f)[green]{NE} (40)[white]{t|f:Title} (22)[cyan]{b} (13f)[blue]{C:Source} (7f)[magenta]{l}"
+
+    # no placeholder for local songs, which have no such tag
+    empty_tag_marker = ""
+
+    # loading all albums of an artist can take several seconds
+    mpd_connection_timeout = "30"
+
+The mark has one color for both services, because ncmpcpp cannot
+choose a color by the value of a tag; its text says which service it
+is.  The colors are numbers from 1 to 8: black, red, green, yellow,
+blue, magenta, cyan, white.  The complete example is
+[contrib/tidal/ncmpcpp.conf](contrib/tidal/ncmpcpp.conf).
+
 ## More
 
 - [guide for Tidal](contrib/tidal/README.md) and
